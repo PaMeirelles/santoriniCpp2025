@@ -24,8 +24,20 @@ constexpr int MATE = 10000;
 constexpr int CHECK_EVERY = 4096;
 constexpr int ASP_WINDOW = 50;
 constexpr int MIN_DEPTH = 2;
+
+constexpr int RFP_DEPTH = 4;
+constexpr int RFP_MARGIN = 250;
+
 constexpr int N_PROTECTED_MOVES = 2;
 constexpr float LMR_FACTOR = 4;
+
+constexpr int FUTILITY_PRUNING_MAX_DEPTH = 6;
+constexpr int FUTILITY_BASE_MARGIN = -50;
+constexpr int FUTILITY_DEPTH_MARGIN = 250;
+
+constexpr int RAZOR_DEPTH = 4;
+constexpr int RAZOR_MARGIN = 150;
+
 
 inline int get_lmr_reduction(const int depth, const int move_index) {
     if (move_index <= N_PROTECTED_MOVES) {
@@ -304,6 +316,19 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
     if (depth <= 0) {
         return qsearch(search_info, alpha, beta, k_moves, ply);
     }
+    // reverse futility pruning
+    auto eval = evaluate(search_info.board);
+    if (depth <= RFP_DEPTH && eval >= beta + RFP_MARGIN * depth) {
+        return eval;
+    }
+
+    if (depth <= RAZOR_DEPTH && eval + RAZOR_MARGIN * depth < alpha) {
+        auto qeval = qsearch(search_info, alpha, beta, k_moves, ply);
+
+        if (qeval < alpha) {
+            return qeval;
+        }
+    }
 
     // Null Move Pruning
     if (allow_null && depth >= adaptive_null_reduction(ply) + 1) {
@@ -380,10 +405,8 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
         int curr_score;
         auto reduction = get_lmr_reduction(depth, move_count);
         search_info.board.make_move(move);
-        // Initial reduced search
         curr_score = -search(search_info, depth - 1 - reduction, ply + 1, -beta, -alpha, tt, k_moves);
 
-        // If the reduced search fails high, and a reduction was actually applied, research at full depth
         if (reduction > 0 && curr_score > alpha) {
             curr_score = -search(search_info, depth - 1, ply + 1, -beta, -alpha, tt, k_moves);
         }
@@ -414,9 +437,25 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
         return -MATE + ply;
     }
 
+
+
     score_moves(quiet_moves, search_info.board, k_moves, ply);
     std::sort(quiet_moves.begin(), quiet_moves.end());
+
+    int static_eval = 0;
+    const bool can_prune = depth < FUTILITY_PRUNING_MAX_DEPTH && !is_mate(alpha);
+    if (can_prune) {
+        static_eval = evaluate(search_info.board);
+    }
+
     for (auto & move : quiet_moves) {
+        if (can_prune) {
+            const int margin = FUTILITY_BASE_MARGIN + (FUTILITY_DEPTH_MARGIN * depth * depth);
+            if (static_eval + margin <= alpha) {
+                break; // Exit the quiet move loop
+            }
+        }
+
         move_count++;
         if (tt_move_opt.has_value() && move == *tt_move_opt) {
             continue;
@@ -431,10 +470,8 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
         int curr_score;
         auto reduction = get_lmr_reduction(depth, move_count);
         search_info.board.make_move(move);
-        // Initial reduced search
         curr_score = -search(search_info, depth - 1 - reduction, ply + 1, -beta, -alpha, tt, k_moves);
 
-        // If the reduced search fails high, and a reduction was actually applied, research at full depth
         if (reduction > 0 && curr_score > alpha) {
             curr_score = -search(search_info, depth - 1, ply + 1, -beta, -alpha, tt, k_moves);
         }
