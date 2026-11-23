@@ -1488,6 +1488,21 @@ std::vector<Moves::Move> Board::_generate_quiet_prometheus_moves() const {
     return moves;
 }
 
+  bool Board::artemis_path(sq_i from, sq_i to, std::optional<sq_i>& intermediate) const {
+    intermediate.reset();
+    if (from == to || !is_free(to)) return false;
+    if (_move_checks(from, to) && !_blocked_by_athena(from, to)) return true;
+
+    for (sq_i mid : Constants::NEIGHBOURS[from]) {
+      if (_move_checks(from, mid) && !_blocked_by_athena(from, mid) &&
+          _move_checks(mid, to) && !_blocked_by_athena(mid, to)) {
+        intermediate = mid;
+        return true;
+      }
+    }
+    return false;
+  }
+
   bool Board::is_valid_move(const Moves::Move& move) const {
     // --- Phase 1: Basic universal checks ---
 
@@ -1532,26 +1547,9 @@ std::vector<Moves::Move> Board::_generate_quiet_prometheus_moves() const {
         }
 
         case Constants::God::ARTEMIS: {
-            // Artemis can move one or two spaces. The move object only stores the final destination.
-            // We must check if a valid path of 1 or 2 steps exists.
-            bool one_step_valid = _move_checks(move.from_sq, move.to_sq);
-
-            bool two_step_valid = false;
-            if (!one_step_valid) {
-                 for (sq_i mid_sq : Constants::NEIGHBOURS[move.from_sq]) {
-                    if (_move_checks(move.from_sq, mid_sq)) {
-                        if (adj_ok(mid_sq, move.to_sq) && move.to_sq != move.from_sq && is_free(move.to_sq)) {
-                           if (!_blocked_by_athena(mid_sq, move.to_sq) && _height_ok(mid_sq, move.to_sq)) {
-                               two_step_valid = true;
-                               break;
-                           }
-                        }
-                    }
-                }
-            }
-            if (!one_step_valid && !two_step_valid) return false;
-
-            return _build_ok(move.from_sq, move.to_sq, move.build_sq);
+            std::optional<sq_i> intermediate;
+            return artemis_path(move.from_sq, move.to_sq, intermediate) &&
+                   _build_ok(move.from_sq, move.to_sq, move.build_sq);
         }
 
         case Constants::God::ATLAS: {

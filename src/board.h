@@ -26,6 +26,7 @@ std::vector<Moves::Move> generate_climber_moves() const;
 std::vector<Moves::Move> generate_quiet_moves() const;
 bool player_has_any_valid_move();
 bool is_valid_move(const Moves::Move &move) const;
+bool artemis_path(sq_i from, sq_i to, std::optional<sq_i>& intermediate) const;
 
 int check_state();
 std::string to_text() const;

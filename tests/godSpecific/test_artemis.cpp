@@ -73,4 +73,23 @@ namespace Santorini {
         EXPECT_NE(move_text, "a3b4c3") << "to_text should not choose an intermediate square that is too high to climb to.";
 
     }
+    TEST(ArtemisTests, cached_move_rejects_route_that_climbs_under_athena) {
+        Board board("0N0N0B1N0N0N2N2G4N0N4N4N3N4N0N4N1G0N4N0B0N0N1N1N0N1211");
+        using Moves::text_to_square;
+        Moves::Move move(text_to_square("e4"), text_to_square("c4"),
+                         text_to_square("c3"), Constants::God::ARTEMIS);
+        EXPECT_FALSE(is_move_in_generated_list(board, move));
+        EXPECT_FALSE(board.is_valid_move(move));
+    }
+
+    TEST(ArtemisTests, to_text_uses_a_nonascending_route_under_athena) {
+        Board board("0N1N1N1N0N0N0N2B1N0N2G1N1B0G3N3N0N0N0N0N0N0N0N0N0N0121");
+        using Moves::text_to_square;
+        Moves::Move move(text_to_square("d3"), text_to_square("e1"),
+                         text_to_square("e2"), Constants::God::ARTEMIS);
+        EXPECT_TRUE(is_move_in_generated_list(board, move));
+        EXPECT_TRUE(board.is_valid_move(move));
+        EXPECT_EQ(move.to_text(board), "d3e2e1e2");
+    }
+
 } // namespace Santorini
