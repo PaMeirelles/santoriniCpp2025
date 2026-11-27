@@ -26,7 +26,7 @@ const std::array POS_GAPS = {
     0, 1, 2, 1, 0
 };
 
-constexpr int TEMPO = 50;
+constexpr int TEMPO = 25;
 
 // --- Parameters Struct (Unchanged) ---
 struct Parameters {
@@ -165,7 +165,9 @@ inline int score_position_impl(const Board& b, const Parameters& params) {
     const int p1_score = score_worker(0) + score_worker(1);
     const int p2_score = score_worker(2) + score_worker(3);
 
-    const int tempo_score = (b.get_turn() == 1) ? TEMPO : 0;
+    // The side to move gets the tempo bonus (score is from Gray's view). Blitz 11.0.2 gave
+    // +50 to Gray only; a symmetric 25 keeps the same average bonus without the parity flip.
+    const int tempo_score = (b.get_turn() == 1) ? TEMPO : -TEMPO;
 
     return p1_score - p2_score + tempo_score;
 }
