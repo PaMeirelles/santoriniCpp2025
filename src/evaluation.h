@@ -132,15 +132,19 @@ inline int score_position_impl(const Board& b, const Parameters& params) {
 
         int same_h = 0, next_h = 0, next_next_h = 0, prev_h = 0;
 
+        bool has_undomed_neighbor = false;
         for (sq_i n : Constants::NEIGHBOURS[square]) {
-            if (b.is_free(n)) {
-                int h = b.get_blocks()[n];
-                if (h == height) same_h++;
-                else if (h == height + 1) next_h++;
-                else if (h == height - 1) prev_h++;
-                else if (h == height + 2) next_next_h++;
-            }
+            const int h = b.get_blocks()[n];
+            if (h >= 4) continue;
+            has_undomed_neighbor = true;
+            if (b.get_workers_map()[n] != -1) continue;
+            if (h == height) same_h++;
+            else if (h == height + 1) next_h++;
+            else if (h == height - 1) prev_h++;
+            else if (h == height + 2) next_next_h++;
         }
+
+        if (!has_undomed_neighbor) return 0;
 
         // Calculate support score using height-specific parameters
         double support = 0.0;

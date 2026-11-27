@@ -103,4 +103,14 @@ TEST(TestEvaluation, NextHeightSupportIsGood) {
 }
 
 
+TEST(TestEvaluation, WorkerSurroundedByDomesContributesZero) {
+    const Board nearTrap("2N4N1B4N2G1N0N4N4N2N4N4N4N2N3N1N2N4N1B3N0N1G0N0N0N0130");
+    const Board trapped("2N4N1B4N2G1N0N4N4N4N4N4N4N2N3N1N2N4N1B3N0N1G0N0N0N0130");
+    const Board trappedAtGround("2N4N1B4N0G1N0N4N4N4N4N4N4N2N3N1N2N4N1B3N0N1G0N0N0N0130");
+
+    EXPECT_EQ(score_position(trapped), -281);
+    EXPECT_EQ(score_position(trapped), score_position(trappedAtGround));
+    EXPECT_GT(score_position(nearTrap), score_position(trapped));
+}
+
 } // namespace Santorini
