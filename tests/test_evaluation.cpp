@@ -113,4 +113,16 @@ TEST(TestEvaluation, WorkerSurroundedByDomesContributesZero) {
     EXPECT_GT(score_position(nearTrap), score_position(trapped));
 }
 
+TEST(TestEvaluation, WorkerSurroundedByUnclimbableSquaresContributesZero) {
+    // Gray on square 4 with neighbours 3 and 8 domed; square 9 decides whether it can move.
+    const Board trapped("2N4N1B4N2G1N0N4N4N4N4N4N4N2N3N1N2N4N1B3N0N1G0N0N0N0130");
+    const Board groundBelowLevelTwo("2N4N1B4N0G1N0N4N4N2N4N4N4N2N3N1N2N4N1B3N0N1G0N0N0N0130");
+    const Board levelOneBelowLevelThree("2N4N1B4N1G1N0N4N4N3N4N4N4N2N3N1N2N4N1B3N0N1G0N0N0N0130");
+    const Board levelOneBesideLevelTwo("2N4N1B4N1G1N0N4N4N2N4N4N4N2N3N1N2N4N1B3N0N1G0N0N0N0130");
+
+    EXPECT_EQ(score_position(groundBelowLevelTwo), score_position(trapped));
+    EXPECT_EQ(score_position(levelOneBelowLevelThree), score_position(trapped));
+    EXPECT_GT(score_position(levelOneBesideLevelTwo), score_position(trapped));
+}
+
 } // namespace Santorini
