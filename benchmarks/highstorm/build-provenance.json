@@ -1,0 +1,19 @@
+{
+  "name": "Paladini_12.0.0_Highstorm",
+  "branch": "highstorm-12.0.0",
+  "source_commit": "47fd96e6549db8c0d045f70845aaa25dc0cf1cf2",
+  "baseline_commit": "7d894a49921422324fc5a75033d4f4364f11e6cf",
+  "baseline_executable_sha256": "08fe68dc3b7be12251d04fa4f69225d3e8e1b1bc355ed76bfcebe9d015e51160",
+  "compiler": "C:/Program Files/JetBrains/CLion 2024.3.1.1/bin/mingw/bin/g++.exe",
+  "flags": [
+    "-O3",
+    "-DNDEBUG",
+    "-std=gnu++20"
+  ],
+  "sha256": {
+    "Paladini_12.0.0_Highstorm.exe": "7a74cba645cebc405364724835b037fefd4c2f54fe43745ca2e68064057c7ca4",
+    "libgcc_s_seh-1.dll": "94f10ffb450ba9c77fad1972ef6fc8ee1d8ca8a6df7c9ce51a8856bfa9300573",
+    "libstdc++-6.dll": "4717094d59b5c26509fcd795175518b277bcc57b1f661ab385ae749e81afc775",
+    "libwinpthread-1.dll": "a519c100298977380cae60bd8e074e6d4ca92045b10d88e23b2ca0a3faa4b9b4"
+  }
+}
