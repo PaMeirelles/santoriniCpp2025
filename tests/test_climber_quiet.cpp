@@ -76,6 +76,8 @@ TEST(ClimberQuietMoveTests, VerifyPropertiesAndCompleteness) {
                 // 2. Verify that all climber moves actually go up
                 for (const auto& move : climber_moves_gray) {
                     if (god == Constants::God::PAN && board_gray.get_blocks()[move.to_sq] == 0 && board_gray.get_blocks()[move.from_sq] >= 2) continue;
+                    // Artemis wins from h3 by stepping down to h2 and back up onto another h3.
+                    if (god == Constants::God::ARTEMIS && move.winning && board_gray.get_blocks()[move.to_sq] == 3) continue;
                     ASSERT_GT(board_gray.get_blocks()[move.to_sq], board_gray.get_blocks()[move.from_sq])
                         << "Quiet move found in climber moves for Gray as " << static_cast<int>(god)
                         << " on move: " << move.to_text(board_gray)
@@ -116,6 +118,8 @@ TEST(ClimberQuietMoveTests, VerifyPropertiesAndCompleteness) {
                 // 2. Verify that all climber moves actually go up
                 for (const auto& move : climber_moves_blue) {
                     if (god == Constants::God::PAN && board_blue.get_blocks()[move.to_sq] == 0 && board_blue.get_blocks()[move.from_sq] >= 2) continue;
+                    // Artemis wins from h3 by stepping down to h2 and back up onto another h3.
+                    if (god == Constants::God::ARTEMIS && move.winning && board_blue.get_blocks()[move.to_sq] == 3) continue;
 
                     ASSERT_GT(board_blue.get_blocks()[move.to_sq], board_blue.get_blocks()[move.from_sq])
                         << "Quiet move found in climber moves for Blue as " << static_cast<int>(god)

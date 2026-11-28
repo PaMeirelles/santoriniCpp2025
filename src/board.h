@@ -27,6 +27,8 @@ std::vector<Moves::Move> generate_quiet_moves() const;
 bool player_has_any_valid_move();
 bool is_valid_move(const Moves::Move &move) const;
 bool artemis_path(sq_i from, sq_i to, std::optional<sq_i>& intermediate) const;
+// The h2 square Artemis can step down to and climb back from, when moving from h3 to h3 wins.
+std::optional<sq_i> _artemis_climb_back_step(sq_i from, sq_i to) const;
 
 int check_state();
 std::string to_text() const;
