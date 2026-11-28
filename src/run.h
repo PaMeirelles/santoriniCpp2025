@@ -48,6 +48,7 @@ public:
                 int btime = 1000;
                 bool output_score = false;
                 bool output_nodes = false;
+                bool output_depth = false;
                 std::optional<int> depth_opt = std::nullopt; // For depth-limited search
 
                 std::string token;
@@ -60,6 +61,8 @@ public:
                         output_score = true;
                     } else if (token == "nodes") {
                         output_nodes = true;
+                    } else if (token == "searchdepth") {
+                        output_depth = true;
                     } else if (token == "depth") { // New: Parse depth command
                         int d;
                         if (ss >> d) {
@@ -82,6 +85,11 @@ public:
                 }
                 if (output_nodes) {
                     std::cout << "info nodes " << result.nodes << std::endl;
+                }
+
+                if (output_depth) {
+                    std::cout << "info searchdepth " << result.completed_depth
+                              << " timedout " << result.timed_out << std::endl;
                 }
 
                 if (!result.best_move) {

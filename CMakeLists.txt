@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(Paladini_12.0.3_Highstorm)
+project(Paladini_13_Dusk)
 
 set(CMAKE_CXX_STANDARD 20)
 
@@ -18,13 +18,15 @@ add_library(
 # # MAIN EXECUTABLE
 # # This is your main application.
 # ############################################################################
-add_executable(Paladini_12.0.3_Highstorm src/main.cpp src/board.cpp src/moves.cpp)
+function(add_dusk_build target multiplier_tenths)
+    add_executable(${target} src/main.cpp src/board.cpp src/moves.cpp)
+    target_compile_definitions(${target} PRIVATE DUSK_NEXT_DEPTH_TENTHS=${multiplier_tenths})
+endfunction()
 
-# Link the main executable against the engine library.
-target_link_libraries(
-        Paladini_12.0.3_Highstorm
-        PRIVATE santorini_engine
-)
+add_dusk_build(Paladini_13.0.0_Dusk 15)
+add_dusk_build(Paladini_13.0.1_Dusk 20)
+add_dusk_build(Paladini_13.0.2_Dusk 25)
+add_dusk_build(Paladini_12.0.3_Highstorm_ClockControl 0)
 
 # ############################################################################
 # # TESTING

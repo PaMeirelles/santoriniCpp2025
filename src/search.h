@@ -16,6 +16,10 @@
 #include "killer_moves.h"
 
 
+#ifndef DUSK_NEXT_DEPTH_TENTHS
+#define DUSK_NEXT_DEPTH_TENTHS 0
+#endif
+
 namespace Santorini {
 
 
@@ -534,7 +538,10 @@ inline SearchResult get_best_move(
     std::optional<int> max_depth = std::nullopt)
 {
     auto thinking_time = std::chrono::milliseconds(remaining_time_ms / 10);
-    auto end_time = std::chrono::high_resolution_clock::now() + thinking_time;
+    using SearchClock = std::chrono::high_resolution_clock;
+    const auto start_time = SearchClock::now();
+    const auto end_time = start_time + thinking_time;
+    auto previous_depth_end = start_time;
 
     std::unique_ptr<Moves::Move> best_move = nullptr;
     int prev_score = 0;
@@ -590,6 +597,22 @@ inline SearchResult get_best_move(
             result.nodes = nodes_searched;
             result.completed_depth = depth;
             return result;
+        }
+
+        if constexpr (DUSK_NEXT_DEPTH_TENTHS > 0) {
+            if (!max_depth && best_move) {
+                const auto depth_end = SearchClock::now();
+                const auto last_depth_time = depth_end - previous_depth_end;
+                if (10 * (end_time - depth_end) < DUSK_NEXT_DEPTH_TENTHS * last_depth_time) {
+                    SearchResult result;
+                    result.best_move = std::move(best_move);
+                    result.score = prev_score;
+                    result.nodes = nodes_searched;
+                    result.completed_depth = depth;
+                    return result;
+                }
+                previous_depth_end = depth_end;
+            }
         }
     }
 }
