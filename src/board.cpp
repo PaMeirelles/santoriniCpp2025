@@ -590,10 +590,6 @@ namespace Santorini {
  * and board state variables like _workers, _heights, and _athena_flag.
  */
 void Board::_execute_god_move(const Moves::Move& move) {
-  // The Athena flag must be cleared at the start of any turn.
-  // This ensures her power only lasts for one round of opponent moves.
-  _prevent_up_next_turn = false;
-
   switch (move.god) {
     case Constants::God::APOLLO: {
       auto opponent_idx_opt = _which_worker_is_here(move.to_sq);

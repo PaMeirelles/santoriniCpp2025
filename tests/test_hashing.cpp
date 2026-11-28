@@ -41,6 +41,9 @@ namespace Santorini {
         scenarios.push_back(create_board(blocks_h2_at_0, {0, 2}, {23, 24}, 1, Constants::God::PAN, Constants::God::APOLLO));
         scenarios.push_back(create_board(std::nullopt, {0, 10}, {23, 24}, 1, Constants::God::PROMETHEUS, Constants::God::APOLLO));
 
+        // Pan's reply expires the active Athena restriction in replay 240022.
+        scenarios.emplace_back("0N1N1B0N0N0N0B0N0N0N0N0N0G0N0N0N0N1G0N0N0N0N1N0N0N0821");
+
         return scenarios;
     }
 
