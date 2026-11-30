@@ -5,6 +5,8 @@
 #include <vector>
 #include <memory>
 #include <chrono>
+#include <limits>
+#include <optional>
 #include <algorithm>
 #include <set>
 #include <cmath>
@@ -96,6 +98,8 @@ struct SearchInfo {
     int depth;
     std::chrono::time_point<std::chrono::high_resolution_clock> end_time;
     std::int64_t nodes = 0;
+    // Node budget for this depth (go maxnodes); the default never triggers.
+    std::int64_t node_limit = std::numeric_limits<std::int64_t>::max();
     bool quit = false;
     std::unique_ptr<Moves::Move> bestMove = nullptr;
 
@@ -273,7 +277,8 @@ inline int qsearch(SearchInfo& search_info, int alpha, int beta, KillerMoves& k_
     int ply, int qdepth=0, unsigned visits=0, int credits=1) {
     search_info.nodes++;
 
-    if ((search_info.nodes % CHECK_EVERY) == 0 && std::chrono::high_resolution_clock::now() > search_info.end_time) {
+    if ((search_info.nodes % CHECK_EVERY) == 0 && (search_info.nodes > search_info.node_limit
+            || std::chrono::high_resolution_clock::now() > search_info.end_time)) {
         search_info.quit = true;
         return 0;
     }
@@ -331,7 +336,8 @@ inline int qsearch(SearchInfo& search_info, int alpha, int beta, KillerMoves& k_
 inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int beta,
     TranspositionTable& tt, KillerMoves& k_moves, bool allow_null) {
     search_info.nodes++;
-    if ((search_info.nodes % CHECK_EVERY) == 0 && std::chrono::high_resolution_clock::now() > search_info.end_time) {
+    if ((search_info.nodes % CHECK_EVERY) == 0 && (search_info.nodes > search_info.node_limit
+            || std::chrono::high_resolution_clock::now() > search_info.end_time)) {
         search_info.quit = true;
         search_info.bestMove = nullptr;
         return 0;
@@ -536,9 +542,13 @@ inline SearchResult get_best_move(
     Board& board,
     int remaining_time_ms,
     TranspositionTable& tt,
-    std::optional<int> max_depth = std::nullopt)
+    std::optional<int> max_depth = std::nullopt,
+    std::optional<std::int64_t> node_budget = std::nullopt)
 {
-    auto thinking_time = std::chrono::milliseconds(remaining_time_ms / 10);
+    // Node mode (go maxnodes N): the search is bounded by nodes only, so the same build
+    // returns the same move on any machine and under any load. Time limits are disabled.
+    auto thinking_time = node_budget ? std::chrono::milliseconds(std::int64_t{1000} * 60 * 60 * 24)
+                                     : std::chrono::milliseconds(remaining_time_ms / 10);
     using SearchClock = std::chrono::high_resolution_clock;
     const auto start_time = SearchClock::now();
     const auto end_time = start_time + thinking_time;
@@ -548,6 +558,7 @@ inline SearchResult get_best_move(
     int prev_score = 0;
     std::int64_t nodes_searched = 0; // To store nodes from last completed iteration
     std::int64_t total_nodes = 0;
+    std::int64_t nodes_used = 0;     // all depths so far, including aspiration retries (node mode)
     KillerMoves killers;
 
     for (int depth = 1; ; ++depth) {
@@ -556,6 +567,7 @@ inline SearchResult get_best_move(
         int beta = std::min(MATE, prev_score + ASP_WINDOW);
 
         SearchInfo si(board, depth, end_time); // Moved outside the while loop
+        if (node_budget) si.node_limit = *node_budget - nodes_used;
 
         while (true) {
             int score = search(si, depth, 0, alpha, beta, tt, killers);
@@ -587,6 +599,7 @@ inline SearchResult get_best_move(
 
         nodes_searched = si.nodes; // Update nodes count after a successful depth search
         total_nodes += si.nodes;
+        nodes_used += si.nodes;
 
         auto [pv_move_ptr, pv_score_opt] = tt.probe_pv_move(board);
         if (pv_move_ptr != nullptr) {
@@ -604,8 +617,20 @@ inline SearchResult get_best_move(
             return result;
         }
 
+        // Node mode: same next-depth gate as Dusk's clock version, in nodes. Without the
+        // gate (DUSK_NEXT_DEPTH_TENTHS == 0) the hard node limit alone ends the search.
+        if (node_budget && !max_depth && best_move && DUSK_NEXT_DEPTH_TENTHS > 0
+                && 10 * (*node_budget - nodes_used) < DUSK_NEXT_DEPTH_TENTHS * si.nodes) {
+            SearchResult result;
+            result.best_move = std::move(best_move);
+            result.score = prev_score;
+            result.nodes = nodes_searched;
+            result.completed_depth = depth;
+            return result;
+        }
+
         if constexpr (DUSK_NEXT_DEPTH_TENTHS > 0) {
-            if (!max_depth && best_move) {
+            if (!node_budget && !max_depth && best_move) {
                 const auto depth_end = SearchClock::now();
                 const auto last_depth_time = depth_end - previous_depth_end;
                 if (10 * (end_time - depth_end) < DUSK_NEXT_DEPTH_TENTHS * last_depth_time) {

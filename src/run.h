@@ -52,6 +52,7 @@ public:
                 bool output_depth = false;
                 bool output_total_nodes = false;
                 std::optional<int> depth_opt = std::nullopt; // For depth-limited search
+                std::optional<std::int64_t> node_opt = std::nullopt; // go maxnodes N
 
                 std::string token;
                 while (ss >> token) {
@@ -67,6 +68,11 @@ public:
                         output_total_nodes = true;
                     } else if (token == "searchdepth") {
                         output_depth = true;
+                    } else if (token == "maxnodes") {
+                        std::int64_t n;
+                        if (ss >> n && n > 0) {
+                            node_opt = n;
+                        }
                     } else if (token == "depth") { // New: Parse depth command
                         int d;
                         if (ss >> d) {
@@ -82,7 +88,7 @@ public:
                 }
 
                 // Pass the optional depth to the search function
-                SearchResult result = get_best_move(*board, remaining_time_ms, tt, depth_opt);
+                SearchResult result = get_best_move(*board, remaining_time_ms, tt, depth_opt, node_opt);
 
                 if (output_score) {
                     std::cout << "info score " << result.score << std::endl;
