@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(Paladini_13_Dusk)
+project(Paladini_14.0.0_Solar)
 
 set(CMAKE_CXX_STANDARD 20)
 
@@ -23,10 +23,7 @@ function(add_dusk_build target multiplier_tenths)
     target_compile_definitions(${target} PRIVATE DUSK_NEXT_DEPTH_TENTHS=${multiplier_tenths})
 endfunction()
 
-add_dusk_build(Paladini_13.0.0_Dusk 15)
-add_dusk_build(Paladini_13.0.1_Dusk 20)
-add_dusk_build(Paladini_13.0.2_Dusk 25)
-add_dusk_build(Paladini_12.0.3_Highstorm_ClockControl 0)
+add_dusk_build(Paladini_14.0.0_Solar 15)
 
 # ############################################################################
 # # TESTING

@@ -30,7 +30,8 @@ public:
                     position_str.erase(0, position_str.find_first_not_of(" \t\n\r"));
                     try {
                         board.emplace(position_str);
-                        tt.clear();
+                        // Solar keeps the table across moves. The mediator starts
+                        // a fresh engine process for every game.
                         std::cout << "Position set." << std::endl;
                     } catch (const std::exception& e) {
                         std::cerr << "Error setting position: " << e.what() << std::endl;
@@ -49,6 +50,7 @@ public:
                 bool output_score = false;
                 bool output_nodes = false;
                 bool output_depth = false;
+                bool output_total_nodes = false;
                 std::optional<int> depth_opt = std::nullopt; // For depth-limited search
 
                 std::string token;
@@ -61,6 +63,8 @@ public:
                         output_score = true;
                     } else if (token == "nodes") {
                         output_nodes = true;
+                    } else if (token == "totalnodes") {
+                        output_total_nodes = true;
                     } else if (token == "searchdepth") {
                         output_depth = true;
                     } else if (token == "depth") { // New: Parse depth command
@@ -85,6 +89,10 @@ public:
                 }
                 if (output_nodes) {
                     std::cout << "info nodes " << result.nodes << std::endl;
+                }
+
+                if (output_total_nodes) {
+                    std::cout << "info totalnodes " << result.total_nodes << std::endl;
                 }
 
                 if (output_depth) {

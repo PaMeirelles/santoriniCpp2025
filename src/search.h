@@ -88,6 +88,7 @@ struct SearchResult {
     std::unique_ptr<Moves::Move> best_move = nullptr;
     int score = 0;
     std::int64_t nodes = 0;
+    std::int64_t total_nodes = 0; // all iterations, retries and the aborted depth
 };
 
 struct SearchInfo {
@@ -365,7 +366,7 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
     }
     std::optional<Moves::Move> tt_move_opt;
     std::optional<int> tt_score_opt;
-    if (tt.probe(search_info.board, alpha, beta, depth, &tt_move_opt, &tt_score_opt)) {
+    if (tt.probe(search_info.board, alpha, beta, depth, &tt_move_opt, &tt_score_opt, ply)) {
         return *tt_score_opt;
     }
 
@@ -377,7 +378,7 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
         const Moves::Move& move = *tt_move_opt;
         if (search_info.board.is_valid_move(move)) {
             if (move.winning) {
-                tt.store(search_info.board, move, MATE - ply, depth, 'E');
+                tt.store(search_info.board, move, MATE - ply, depth, 'E', ply);
                 search_info.bestMove = std::make_unique<Moves::Move>(move);
                 return MATE - ply;
             }
@@ -397,7 +398,7 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
                 if (max_score > alpha) {
                     if (max_score >= beta) {
                         search_info.bestMove = std::move(best_move);
-                        tt.store(search_info.board, *search_info.bestMove, beta, depth, 'B');
+                        tt.store(search_info.board, *search_info.bestMove, beta, depth, 'B', ply);
                         return beta;
                     }
                     alpha = max_score;
@@ -419,7 +420,7 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
         }
 
         if (move.winning) {
-            tt.store(search_info.board, move, MATE - ply, depth, 'E');
+            tt.store(search_info.board, move, MATE - ply, depth, 'E', ply);
             search_info.bestMove = std::make_unique<Moves::Move>(move);
             return MATE - ply;
         }
@@ -445,7 +446,7 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
             if (max_score > alpha) {
                 if (max_score >= beta) {
                     search_info.bestMove = std::move(best_move);
-                    tt.store(search_info.board, *search_info.bestMove, beta, depth, 'B');
+                    tt.store(search_info.board, *search_info.bestMove, beta, depth, 'B', ply);
                     return beta;
                 }
                 alpha = max_score;
@@ -483,7 +484,7 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
             continue;
         }
         if (move.winning) {
-            tt.store(search_info.board, move, MATE - ply, depth, 'E');
+            tt.store(search_info.board, move, MATE - ply, depth, 'E', ply);
             k_moves.add(ply, move);
             search_info.bestMove = std::make_unique<Moves::Move>(move);
             return MATE - ply;
@@ -511,7 +512,7 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
                 if (max_score >= beta) {
                     k_moves.add(ply, move);
                     search_info.bestMove = std::move(best_move);
-                    tt.store(search_info.board, *search_info.bestMove, beta, depth, 'B');
+                    tt.store(search_info.board, *search_info.bestMove, beta, depth, 'B', ply);
                     return beta;
                 }
                 alpha = max_score;
@@ -522,9 +523,9 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
     search_info.bestMove = std::move(best_move);
     if (!(ply == 0 && search_info.quit) && search_info.bestMove) {
         if (alpha != original_alpha) {
-            tt.store(search_info.board, *search_info.bestMove, max_score, depth, 'E');
+            tt.store(search_info.board, *search_info.bestMove, max_score, depth, 'E', ply);
         } else {
-            tt.store(search_info.board, *search_info.bestMove, max_score, depth, 'A');
+            tt.store(search_info.board, *search_info.bestMove, max_score, depth, 'A', ply);
         }
     }
 
@@ -546,6 +547,7 @@ inline SearchResult get_best_move(
     std::unique_ptr<Moves::Move> best_move = nullptr;
     int prev_score = 0;
     std::int64_t nodes_searched = 0; // To store nodes from last completed iteration
+    std::int64_t total_nodes = 0;
     KillerMoves killers;
 
     for (int depth = 1; ; ++depth) {
@@ -563,6 +565,7 @@ inline SearchResult get_best_move(
                 result.best_move = std::move(best_move);
                 result.score = prev_score;
                 result.nodes = nodes_searched;
+                result.total_nodes = total_nodes + si.nodes;
                 result.completed_depth = depth - 1;
                 result.timed_out = true;
                 return result;
@@ -583,6 +586,7 @@ inline SearchResult get_best_move(
         }
 
         nodes_searched = si.nodes; // Update nodes count after a successful depth search
+        total_nodes += si.nodes;
 
         auto [pv_move_ptr, pv_score_opt] = tt.probe_pv_move(board);
         if (pv_move_ptr != nullptr) {
@@ -595,6 +599,7 @@ inline SearchResult get_best_move(
             result.best_move = std::move(best_move);
             result.score = prev_score;
             result.nodes = nodes_searched;
+            result.total_nodes = total_nodes;
             result.completed_depth = depth;
             return result;
         }
@@ -608,6 +613,7 @@ inline SearchResult get_best_move(
                     result.best_move = std::move(best_move);
                     result.score = prev_score;
                     result.nodes = nodes_searched;
+                    result.total_nodes = total_nodes;
                     result.completed_depth = depth;
                     return result;
                 }
