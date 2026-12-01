@@ -44,7 +44,25 @@ public:
         cuts = 0;
     }
 
-    void store(const Board& board, const Moves::Move& move, int score, int depth, char flag) {
+    // Mate scores are searched as MATE - ply from the root. Entries now outlive
+    // one search, so store mates as distance from this node and convert back
+    // on probe. 9900 matches is_mate() in search.h.
+    static constexpr int MATE_BOUND = 9900;
+
+    static int score_to_tt(int score, int ply) {
+        if (score > MATE_BOUND) return score + ply;
+        if (score < -MATE_BOUND) return score - ply;
+        return score;
+    }
+
+    static int score_from_tt(int score, int ply) {
+        if (score > MATE_BOUND) return score - ply;
+        if (score < -MATE_BOUND) return score + ply;
+        return score;
+    }
+
+    void store(const Board& board, const Moves::Move& move, int score, int depth, char flag, int ply = 0) {
+        score = score_to_tt(score, ply);
         uint64_t key = board.get_hash();
         size_t idx = key % num_entries;
         if (!table[idx].has_value()) {
@@ -56,7 +74,7 @@ public:
     }
 
     bool probe(const Board& board, int alpha, int beta, int depth, std::optional<Moves::Move>* move,
-        std::optional<int> *score) {
+        std::optional<int> *score, int ply = 0) {
         uint64_t key = board.get_hash();
         size_t index = key % num_entries;
         const auto& entry_opt = table[index];
@@ -68,14 +86,15 @@ public:
                 *move = *entry.move; // Copy the move if it exists
             }
             // If the stored search depth is sufficient, we can potentially use the score for a cutoff.
+            const int entry_score = score_from_tt(entry.score, ply);
             if (entry.depth >= depth) {
-                if (entry.flag == 'A' && entry.score <= alpha) {
+                if (entry.flag == 'A' && entry_score <= alpha) {
                     cuts++;
                     // The stored score is an upper bound and is already too low.
                     *score = alpha;
                     return true;
                 }
-                if (entry.flag == 'B' && entry.score >= beta) {
+                if (entry.flag == 'B' && entry_score >= beta) {
                     cuts++;
                     // The stored score is a lower bound and is already high enough for a cutoff.
                     *score = beta;
@@ -83,7 +102,7 @@ public:
                 }
                 if (entry.flag == 'E') {
                     // We found an exact score from a search of the same or greater depth.
-                    *score = entry.score;
+                    *score = entry_score;
                     return true;
                 }
             }

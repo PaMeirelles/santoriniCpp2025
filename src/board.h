@@ -26,6 +26,9 @@ std::vector<Moves::Move> generate_climber_moves() const;
 std::vector<Moves::Move> generate_quiet_moves() const;
 bool player_has_any_valid_move();
 bool is_valid_move(const Moves::Move &move) const;
+bool artemis_path(sq_i from, sq_i to, std::optional<sq_i>& intermediate) const;
+// The h2 square Artemis can step down to and climb back from, when moving from h3 to h3 wins.
+std::optional<sq_i> _artemis_climb_back_step(sq_i from, sq_i to) const;
 
 int check_state();
 std::string to_text() const;
@@ -40,7 +43,7 @@ const std::array<sq_i, 4>& get_workers() const { return _workers; }
 const std::array<int, 25>& get_workers_map() const { return _workers_map; }
 const std::array<sq_i, 25>& get_blocks() const { return _blocks; }
 int8_t get_turn() const { return _turn; }
-bool is_free(sq_i s) const;
+bool is_free(sq_i s) const { return _blocks[s] < 4 && _workers_map[s] == -1; }
 const std::array<Constants::God, 2>& get_gods() const { return _gods; }
 bool get_prevent_up_next_turn() const { return _prevent_up_next_turn; }
 Constants::God get_current_god() const {return _turn == 1 ? _gods[0] : _gods[1]; }
@@ -154,5 +157,5 @@ friend bool operator<(const Board& lhs, const Board& rhs);
 };
 
 bool operator<(const Board& lhs, const Board& rhs);
-bool adj_ok(sq_i from,sq_i to);
+inline bool adj_ok(sq_i from,sq_i to) { return Constants::ADJACENCY_MATRIX[from][to]; }
 } // namespace Santorini

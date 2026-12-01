@@ -1,9 +1,12 @@
 #pragma once
 
 #include <iostream>
+#include <cstdint>
 #include <vector>
 #include <memory>
 #include <chrono>
+#include <limits>
+#include <optional>
 #include <algorithm>
 #include <set>
 #include <cmath>
@@ -15,7 +18,12 @@
 #include "killer_moves.h"
 
 
+#ifndef DUSK_NEXT_DEPTH_TENTHS
+#define DUSK_NEXT_DEPTH_TENTHS 0
+#endif
+
 namespace Santorini {
+
 
 // Use the correct type alias as defined in your constants/moves headers
 using sq_i = int8_t;
@@ -43,7 +51,16 @@ inline int get_lmr_reduction(const int depth, const int move_index) {
     if (move_index <= N_PROTECTED_MOVES) {
         return 0;
     }
-    auto reduction = (log2(depth) * log2(move_index)) / LMR_FACTOR;
+    static const auto reductions = [] {
+        std::array<std::array<double, 1024>, 101> values{};
+        for (int d = 1; d <= 100; ++d)
+            for (int m = 3; m < 1024; ++m)
+                values[d][m] = (log2(d) * log2(m)) / LMR_FACTOR;
+        return values;
+    }();
+    auto reduction = depth > 0 && depth <= 100 && move_index < 1024
+        ? reductions[depth][move_index]
+        : (log2(depth) * log2(move_index)) / LMR_FACTOR;
 
     if (depth - reduction < MIN_DEPTH) {
         reduction = depth - MIN_DEPTH;
@@ -54,6 +71,66 @@ inline int get_lmr_reduction(const int depth, const int move_index) {
     return static_cast<int>(reduction);
 }
 
+
+// Null-move experiment switches (branch solar-nullmove-test).
+// NULL_MODE 0 = Solar as released, 1 = no null move, 2 = no null move before ply NULL_MIN_PLY,
+// 3 = no null move when the side to move has fewer than NULL_MIN_MOBILITY worker destinations.
+#ifndef NULL_MODE
+#define NULL_MODE 0
+#endif
+#ifndef NULL_MIN_PLY
+#define NULL_MIN_PLY 2
+#endif
+#ifndef NULL_MIN_MOBILITY
+#define NULL_MIN_MOBILITY 4
+#endif
+
+// Worker mobility of the side to move: the number of (worker, destination) pairs under the
+// movement rules, ignoring build choices. Counting destinations rather than generated moves keeps
+// the threshold comparable across gods: Demeter, Hephaestus, Atlas and Prometheus multiply the
+// move list by their build options, which says nothing about zugzwang. Apollo and Minotaur may
+// also move onto an opponent worker; Athena's restriction blocks moving up. Artemis/Hermes extra
+// steps are not counted (their first step is what matters for being stuck).
+inline int side_to_move_mobility(const Board& board) {
+    const auto& workers = board.get_workers();
+    const auto& wmap = board.get_workers_map();
+    const auto& blocks = board.get_blocks();
+    const bool p1 = board.get_turn() == 1;
+    const auto god = board.get_current_god();
+    const bool can_enter_opponent = god == Constants::God::APOLLO || god == Constants::God::MINOTAUR;
+    const int max_up = board.get_prevent_up_next_turn() ? 0 : 1;
+    int count = 0;
+    for (int w = p1 ? 0 : 2; w < (p1 ? 2 : 4); ++w) {
+        const int from = workers[w];
+        for (size_t k = 0; k < Constants::NEIGHBOURS[from].count; ++k) {
+            const int to = Constants::NEIGHBOURS[from].neighbours[k];
+            if (blocks[to] >= 4 || blocks[to] - blocks[from] > max_up) continue;
+            const int occ = wmap[to];
+            if (occ != -1) {
+                const bool opponent = p1 ? occ >= 2 : occ < 2;
+                if (!(opponent && can_enter_opponent)) continue;
+            }
+            ++count;
+        }
+    }
+    return count;
+}
+
+inline bool null_move_allowed(const Board& board, int ply) {
+#if NULL_MODE == 1
+    (void)board; (void)ply;
+    return false;
+#elif NULL_MODE == 2
+    (void)board;
+    return ply >= NULL_MIN_PLY;
+#elif NULL_MODE == 3
+    (void)ply;
+    return side_to_move_mobility(board) >= NULL_MIN_MOBILITY;
+#else
+    (void)board; (void)ply;
+    return true;
+#endif
+}
 
 inline int adaptive_null_reduction(int depth) {
     if (depth >= 8) return 3;
@@ -68,16 +145,23 @@ inline bool is_mate(int score) {
 }
 
 struct SearchResult {
+    int completed_depth = 0;
+    bool timed_out = false;
+    int asp_flips = 0;   // depths where the root failed low and high (bounds crossed)
+    int asp_retries = 0; // aspiration re-searches
     std::unique_ptr<Moves::Move> best_move = nullptr;
     int score = 0;
-    long nodes = 0;
+    std::int64_t nodes = 0;
+    std::int64_t total_nodes = 0; // all iterations, retries and the aborted depth
 };
 
 struct SearchInfo {
     Board& board;
     int depth;
     std::chrono::time_point<std::chrono::high_resolution_clock> end_time;
-    long nodes = 0;
+    std::int64_t nodes = 0;
+    // Node budget for this depth (go maxnodes); the default never triggers.
+    std::int64_t node_limit = std::numeric_limits<std::int64_t>::max();
     bool quit = false;
     std::unique_ptr<Moves::Move> bestMove = nullptr;
 
@@ -155,9 +239,9 @@ constexpr std::array<std::array<int, 4>, 4> BLOCK_SCORING_DOME =
 
 
 inline void score_moves(std::vector<Moves::Move> &moves, const Board& board, const KillerMoves& k_moves, const int ply) {
-    auto k1 = k_moves.killers[ply][0];
-    auto k2 = k_moves.killers[ply][1];
-    auto k3 = k_moves.killers[ply][2];
+    auto k1 = ply >= 0 && ply < MAX_PLY ? k_moves.killers[ply][0] : std::nullopt;
+    auto k2 = ply >= 0 && ply < MAX_PLY ? k_moves.killers[ply][1] : std::nullopt;
+    auto k3 = ply >= 0 && ply < MAX_PLY ? k_moves.killers[ply][2] : std::nullopt;
     auto current_god = board.get_current_god();
     for (auto& mv : moves) {
         // Pan's winning move should be scored highly, then we continue to the next move.
@@ -251,10 +335,12 @@ inline void pick_move(std::vector<Moves::Move>& moves, size_t start_index) {
 int search(SearchInfo& search_info, int depth, int ply, int alpha, int beta, TranspositionTable& tt,
     KillerMoves& k_moves, bool allow_null = true);
 
-inline int qsearch(SearchInfo& search_info, int alpha, int beta, KillerMoves& k_moves, int ply) {
+inline int qsearch(SearchInfo& search_info, int alpha, int beta, KillerMoves& k_moves,
+    int ply, int qdepth=0, unsigned visits=0, int credits=1) {
     search_info.nodes++;
 
-    if ((search_info.nodes % CHECK_EVERY) == 0 && std::chrono::high_resolution_clock::now() > search_info.end_time) {
+    if ((search_info.nodes % CHECK_EVERY) == 0 && (search_info.nodes > search_info.node_limit
+            || std::chrono::high_resolution_clock::now() > search_info.end_time)) {
         search_info.quit = true;
         return 0;
     }
@@ -278,6 +364,7 @@ inline int qsearch(SearchInfo& search_info, int alpha, int beta, KillerMoves& k_
         }
     }
 
+    int searched=0;
     bool visited_to_sq[25] = {false};
     score_moves(climber_moves, search_info.board, k_moves, ply);
 
@@ -287,9 +374,12 @@ inline int qsearch(SearchInfo& search_info, int alpha, int beta, KillerMoves& k_
         if (visited_to_sq[move.to_sq]) {
             continue;
         }
+        unsigned next_visits=visits;
+        int next_credits=credits;
+        ++searched;
         search_info.board.make_move(move);
         visited_to_sq[move.to_sq] = true;
-        int score = -qsearch(search_info, -beta, -alpha, k_moves, ply+1);
+        int score = -qsearch(search_info, -beta, -alpha, k_moves, ply+1,qdepth+1,next_visits,next_credits);
         search_info.board.unmake_move(move);
 
         if (search_info.quit) return 0;
@@ -308,7 +398,8 @@ inline int qsearch(SearchInfo& search_info, int alpha, int beta, KillerMoves& k_
 inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int beta,
     TranspositionTable& tt, KillerMoves& k_moves, bool allow_null) {
     search_info.nodes++;
-    if ((search_info.nodes % CHECK_EVERY) == 0 && std::chrono::high_resolution_clock::now() > search_info.end_time) {
+    if ((search_info.nodes % CHECK_EVERY) == 0 && (search_info.nodes > search_info.node_limit
+            || std::chrono::high_resolution_clock::now() > search_info.end_time)) {
         search_info.quit = true;
         search_info.bestMove = nullptr;
         return 0;
@@ -331,10 +422,17 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
     }
 
     // Null Move Pruning
-    if (allow_null && depth >= adaptive_null_reduction(ply) + 1) {
+    // NULL_R_BY_DEPTH 1: the null-move reduction follows the remaining depth (as its parameter
+    // name says) instead of the ply; Solar passes the ply.
+#if defined(NULL_R_BY_DEPTH) && NULL_R_BY_DEPTH
+    const int null_r = adaptive_null_reduction(depth);
+#else
+    const int null_r = adaptive_null_reduction(ply);
+#endif
+    if (allow_null && depth >= null_r + 1 && null_move_allowed(search_info.board, ply)) {
         bool prevent_up = search_info.board.get_prevent_up_next_turn();
         search_info.board.make_null_move();
-        int score = -search(search_info, depth - 1 - adaptive_null_reduction(ply),
+        int score = -search(search_info, depth - 1 - null_r,
                         ply + 1, -beta, -beta + 1, tt, k_moves, false);
         search_info.board.unmake_null_move(prevent_up);
         if (score >= beta) {
@@ -343,7 +441,7 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
     }
     std::optional<Moves::Move> tt_move_opt;
     std::optional<int> tt_score_opt;
-    if (tt.probe(search_info.board, alpha, beta, depth, &tt_move_opt, &tt_score_opt)) {
+    if (tt.probe(search_info.board, alpha, beta, depth, &tt_move_opt, &tt_score_opt, ply)) {
         return *tt_score_opt;
     }
 
@@ -355,7 +453,7 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
         const Moves::Move& move = *tt_move_opt;
         if (search_info.board.is_valid_move(move)) {
             if (move.winning) {
-                tt.store(search_info.board, move, MATE - ply, depth, 'E');
+                tt.store(search_info.board, move, MATE - ply, depth, 'E', ply);
                 search_info.bestMove = std::make_unique<Moves::Move>(move);
                 return MATE - ply;
             }
@@ -375,7 +473,7 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
                 if (max_score > alpha) {
                     if (max_score >= beta) {
                         search_info.bestMove = std::move(best_move);
-                        tt.store(search_info.board, *search_info.bestMove, beta, depth, 'B');
+                        tt.store(search_info.board, *search_info.bestMove, beta, depth, 'B', ply);
                         return beta;
                     }
                     alpha = max_score;
@@ -397,7 +495,7 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
         }
 
         if (move.winning) {
-            tt.store(search_info.board, move, MATE - ply, depth, 'E');
+            tt.store(search_info.board, move, MATE - ply, depth, 'E', ply);
             search_info.bestMove = std::make_unique<Moves::Move>(move);
             return MATE - ply;
         }
@@ -423,7 +521,7 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
             if (max_score > alpha) {
                 if (max_score >= beta) {
                     search_info.bestMove = std::move(best_move);
-                    tt.store(search_info.board, *search_info.bestMove, beta, depth, 'B');
+                    tt.store(search_info.board, *search_info.bestMove, beta, depth, 'B', ply);
                     return beta;
                 }
                 alpha = max_score;
@@ -461,7 +559,7 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
             continue;
         }
         if (move.winning) {
-            tt.store(search_info.board, move, MATE - ply, depth, 'E');
+            tt.store(search_info.board, move, MATE - ply, depth, 'E', ply);
             k_moves.add(ply, move);
             search_info.bestMove = std::make_unique<Moves::Move>(move);
             return MATE - ply;
@@ -489,7 +587,7 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
                 if (max_score >= beta) {
                     k_moves.add(ply, move);
                     search_info.bestMove = std::move(best_move);
-                    tt.store(search_info.board, *search_info.bestMove, beta, depth, 'B');
+                    tt.store(search_info.board, *search_info.bestMove, beta, depth, 'B', ply);
                     return beta;
                 }
                 alpha = max_score;
@@ -500,9 +598,9 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
     search_info.bestMove = std::move(best_move);
     if (!(ply == 0 && search_info.quit) && search_info.bestMove) {
         if (alpha != original_alpha) {
-            tt.store(search_info.board, *search_info.bestMove, max_score, depth, 'E');
+            tt.store(search_info.board, *search_info.bestMove, max_score, depth, 'E', ply);
         } else {
-            tt.store(search_info.board, *search_info.bestMove, max_score, depth, 'A');
+            tt.store(search_info.board, *search_info.bestMove, max_score, depth, 'A', ply);
         }
     }
 
@@ -513,15 +611,25 @@ inline SearchResult get_best_move(
     Board& board,
     int remaining_time_ms,
     TranspositionTable& tt,
-    std::optional<int> max_depth = std::nullopt)
+    std::optional<int> max_depth = std::nullopt,
+    std::optional<std::int64_t> node_budget = std::nullopt)
 {
-    auto thinking_time = std::chrono::milliseconds(remaining_time_ms / 10);
-    auto end_time = std::chrono::high_resolution_clock::now() + thinking_time;
+    // Node mode (go maxnodes N): the search is bounded by nodes only, so the same build
+    // returns the same move on any machine and under any load. Time limits are disabled.
+    auto thinking_time = node_budget ? std::chrono::milliseconds(std::int64_t{1000} * 60 * 60 * 24)
+                                     : std::chrono::milliseconds(remaining_time_ms / 10);
+    using SearchClock = std::chrono::high_resolution_clock;
+    const auto start_time = SearchClock::now();
+    const auto end_time = start_time + thinking_time;
+    auto previous_depth_end = start_time;
 
     std::unique_ptr<Moves::Move> best_move = nullptr;
     int prev_score = 0;
-    long nodes_searched = 0; // To store nodes from last completed iteration
+    std::int64_t nodes_searched = 0; // To store nodes from last completed iteration
+    std::int64_t total_nodes = 0;
+    std::int64_t nodes_used = 0;     // all depths so far, including aspiration retries (node mode)
     KillerMoves killers;
+    int asp_flips = 0, asp_retries = 0;
 
     for (int depth = 1; ; ++depth) {
         killers.clear();
@@ -529,6 +637,8 @@ inline SearchResult get_best_move(
         int beta = std::min(MATE, prev_score + ASP_WINDOW);
 
         SearchInfo si(board, depth, end_time); // Moved outside the while loop
+        if (node_budget) si.node_limit = *node_budget - nodes_used;
+        bool failed_low = false, failed_high = false;
 
         while (true) {
             int score = search(si, depth, 0, alpha, beta, tt, killers);
@@ -538,16 +648,27 @@ inline SearchResult get_best_move(
                 result.best_move = std::move(best_move);
                 result.score = prev_score;
                 result.nodes = nodes_searched;
+                result.total_nodes = total_nodes + si.nodes;
+                result.asp_flips = asp_flips;
+            result.asp_retries = asp_retries;
+            result.completed_depth = depth - 1;
+                result.timed_out = true;
                 return result;
             }
 
             if (score <= alpha) {
+                failed_low = true;
+                if (failed_high) ++asp_flips;
                 if (alpha == -MATE) break;
+                ++asp_retries;
                 alpha = -MATE;
                 continue;
             }
             if (score >= beta) {
+                failed_high = true;
+                if (failed_low) ++asp_flips;
                 if (beta == MATE) break;
+                ++asp_retries;
                 beta = MATE;
                 continue;
             }
@@ -556,6 +677,8 @@ inline SearchResult get_best_move(
         }
 
         nodes_searched = si.nodes; // Update nodes count after a successful depth search
+        total_nodes += si.nodes;
+        nodes_used += si.nodes;
 
         auto [pv_move_ptr, pv_score_opt] = tt.probe_pv_move(board);
         if (pv_move_ptr != nullptr) {
@@ -568,7 +691,45 @@ inline SearchResult get_best_move(
             result.best_move = std::move(best_move);
             result.score = prev_score;
             result.nodes = nodes_searched;
+            result.total_nodes = total_nodes;
+            result.asp_flips = asp_flips;
+            result.asp_retries = asp_retries;
+            result.completed_depth = depth;
             return result;
+        }
+
+        // Node mode: same next-depth gate as Dusk's clock version, in nodes. Without the
+        // gate (DUSK_NEXT_DEPTH_TENTHS == 0) the hard node limit alone ends the search.
+        if (node_budget && !max_depth && best_move && DUSK_NEXT_DEPTH_TENTHS > 0
+                && 10 * (*node_budget - nodes_used) < DUSK_NEXT_DEPTH_TENTHS * si.nodes) {
+            SearchResult result;
+            result.best_move = std::move(best_move);
+            result.score = prev_score;
+            result.nodes = nodes_searched;
+            result.total_nodes = total_nodes;
+            result.asp_flips = asp_flips;
+            result.asp_retries = asp_retries;
+            result.completed_depth = depth;
+            return result;
+        }
+
+        if constexpr (DUSK_NEXT_DEPTH_TENTHS > 0) {
+            if (!node_budget && !max_depth && best_move) {
+                const auto depth_end = SearchClock::now();
+                const auto last_depth_time = depth_end - previous_depth_end;
+                if (10 * (end_time - depth_end) < DUSK_NEXT_DEPTH_TENTHS * last_depth_time) {
+                    SearchResult result;
+                    result.best_move = std::move(best_move);
+                    result.score = prev_score;
+                    result.nodes = nodes_searched;
+                    result.total_nodes = total_nodes;
+                    result.asp_flips = asp_flips;
+            result.asp_retries = asp_retries;
+            result.completed_depth = depth;
+                    return result;
+                }
+                previous_depth_end = depth_end;
+            }
         }
     }
 }

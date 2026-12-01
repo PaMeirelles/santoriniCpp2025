@@ -165,7 +165,9 @@ namespace Santorini {
 
     _last_move_height_diff = 0;
 
-    _won = (_blocks[move.from_sq] < 3 && _blocks[move.to_sq] == 3);
+    // Artemis can also win from h3 by stepping down to h2 and up onto another h3.
+    _won = (_blocks[move.from_sq] < 3 && _blocks[move.to_sq] == 3) ||
+           (move.god == Constants::God::ARTEMIS && _artemis_climb_back_step(move.from_sq, move.to_sq));
 
     _execute_god_move(move);
 
@@ -363,13 +365,7 @@ namespace Santorini {
       return oc; // Implicit conversion to std::optional<int> works here
     }
 
-  bool Board::is_free(sq_i s) const {
 
-    if (_blocks[s] >= 4) return false;
-
-    return _workers_map[s] == -1;
-
-  }
 
   void Board::_move_worker(sq_i from, sq_i to) {
     auto idx = _workers_map[from];
@@ -455,9 +451,7 @@ namespace Santorini {
 
   }
 
-  bool adj_ok(sq_i from, sq_i to) {
-    return Constants::ADJACENCY_MATRIX[from][to];
-  }
+
 
   std::optional < sq_i > Board::_calculate_push_square(sq_i from_sq, sq_i to_sq) const{
 
@@ -596,10 +590,6 @@ namespace Santorini {
  * and board state variables like _workers, _heights, and _athena_flag.
  */
 void Board::_execute_god_move(const Moves::Move& move) {
-  // The Athena flag must be cleared at the start of any turn.
-  // This ensures her power only lasts for one round of opponent moves.
-  _prevent_up_next_turn = false;
-
   switch (move.god) {
     case Constants::God::APOLLO: {
       auto opponent_idx_opt = _which_worker_is_here(move.to_sq);
@@ -930,8 +920,32 @@ std::vector<Moves::Move> Board::_generate_climber_artemis_moves() const {
         }
       }
     }
+
+    // From h3, stepping down to h2 and back up onto another h3 also wins.
+    if (_blocks[from_sq] == 3) {
+      for (sq_i to_sq = 0; to_sq < 25; ++to_sq) {
+        if (!_artemis_climb_back_step(from_sq, to_sq)) continue;
+        for (sq_i build_sq : Constants::NEIGHBOURS[to_sq]) {
+          if (_build_ok(from_sq, to_sq, build_sq)) {
+            auto mv = Moves::Move(from_sq, to_sq, build_sq, Constants::God::ARTEMIS);
+            mv.winning = true;
+            moves.emplace_back(mv);
+          }
+        }
+      }
+    }
   }
   return moves;
+}
+
+std::optional<sq_i> Board::_artemis_climb_back_step(sq_i from, sq_i to) const {
+  if (from == to || _blocks[from] != 3 || _blocks[to] != 3 || !is_free(to)) return std::nullopt;
+  for (sq_i mid : Constants::NEIGHBOURS[from]) {
+    if (_blocks[mid] == 2 && adj_ok(mid, to) && is_free(mid) && !_blocked_by_athena(mid, to)) {
+      return mid;
+    }
+  }
+  return std::nullopt;
 }
 
 std::vector<Moves::Move> Board::_generate_quiet_artemis_moves() const {
@@ -946,8 +960,8 @@ std::vector<Moves::Move> Board::_generate_quiet_artemis_moves() const {
       if (_blocked_by_athena(from_sq, to_sq)) continue;
       if (!_move_checks(from_sq, to_sq)) continue;
 
-      // First move is quiet
-      if (_blocks[to_sq] <= _blocks[from_sq]) {
+      // First move is quiet. Reaching an h3 from h3 is a climber when a step down and up exists.
+      if (_blocks[to_sq] <= _blocks[from_sq] && !_artemis_climb_back_step(from_sq, to_sq)) {
         for (sq_i build_sq : Constants::NEIGHBOURS[to_sq]) {
           if (_build_ok(from_sq, to_sq, build_sq)) {
             moves.emplace_back(from_sq, to_sq, build_sq, Constants::God::ARTEMIS);
@@ -959,7 +973,7 @@ std::vector<Moves::Move> Board::_generate_quiet_artemis_moves() const {
         if (second_sq == from_sq || !_move_checks(to_sq, second_sq) || _blocked_by_athena(to_sq, second_sq)) continue;
 
         // Second move is quiet (relative to start)
-        if (_blocks[second_sq] <= _blocks[from_sq]) {
+        if (_blocks[second_sq] <= _blocks[from_sq] && !_artemis_climb_back_step(from_sq, second_sq)) {
             for (sq_i build_sq : Constants::NEIGHBOURS[second_sq]) {
                 if (_build_ok(from_sq, second_sq, build_sq)) {
                     moves.emplace_back(from_sq, second_sq, build_sq, Constants::God::ARTEMIS);
@@ -1496,6 +1510,26 @@ std::vector<Moves::Move> Board::_generate_quiet_prometheus_moves() const {
     return moves;
 }
 
+  bool Board::artemis_path(sq_i from, sq_i to, std::optional<sq_i>& intermediate) const {
+    intermediate.reset();
+    if (from == to || !is_free(to)) return false;
+    // Report the winning route when an h3-to-h3 move can step down and back up.
+    if (const auto mid = _artemis_climb_back_step(from, to)) {
+      intermediate = *mid;
+      return true;
+    }
+    if (_move_checks(from, to) && !_blocked_by_athena(from, to)) return true;
+
+    for (sq_i mid : Constants::NEIGHBOURS[from]) {
+      if (_move_checks(from, mid) && !_blocked_by_athena(from, mid) &&
+          _move_checks(mid, to) && !_blocked_by_athena(mid, to)) {
+        intermediate = mid;
+        return true;
+      }
+    }
+    return false;
+  }
+
   bool Board::is_valid_move(const Moves::Move& move) const {
     // --- Phase 1: Basic universal checks ---
 
@@ -1540,26 +1574,9 @@ std::vector<Moves::Move> Board::_generate_quiet_prometheus_moves() const {
         }
 
         case Constants::God::ARTEMIS: {
-            // Artemis can move one or two spaces. The move object only stores the final destination.
-            // We must check if a valid path of 1 or 2 steps exists.
-            bool one_step_valid = _move_checks(move.from_sq, move.to_sq);
-
-            bool two_step_valid = false;
-            if (!one_step_valid) {
-                 for (sq_i mid_sq : Constants::NEIGHBOURS[move.from_sq]) {
-                    if (_move_checks(move.from_sq, mid_sq)) {
-                        if (adj_ok(mid_sq, move.to_sq) && move.to_sq != move.from_sq && is_free(move.to_sq)) {
-                           if (!_blocked_by_athena(mid_sq, move.to_sq) && _height_ok(mid_sq, move.to_sq)) {
-                               two_step_valid = true;
-                               break;
-                           }
-                        }
-                    }
-                }
-            }
-            if (!one_step_valid && !two_step_valid) return false;
-
-            return _build_ok(move.from_sq, move.to_sq, move.build_sq);
+            std::optional<sq_i> intermediate;
+            return artemis_path(move.from_sq, move.to_sq, intermediate) &&
+                   _build_ok(move.from_sq, move.to_sq, move.build_sq);
         }
 
         case Constants::God::ATLAS: {

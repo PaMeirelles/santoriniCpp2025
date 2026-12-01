@@ -30,7 +30,8 @@ public:
                     position_str.erase(0, position_str.find_first_not_of(" \t\n\r"));
                     try {
                         board.emplace(position_str);
-                        tt.clear();
+                        // Solar keeps the table across moves. The mediator starts
+                        // a fresh engine process for every game.
                         std::cout << "Position set." << std::endl;
                     } catch (const std::exception& e) {
                         std::cerr << "Error setting position: " << e.what() << std::endl;
@@ -48,7 +49,11 @@ public:
                 int btime = 1000;
                 bool output_score = false;
                 bool output_nodes = false;
+                bool output_depth = false;
+                bool output_total_nodes = false;
+                bool output_instab = false;
                 std::optional<int> depth_opt = std::nullopt; // For depth-limited search
+                std::optional<std::int64_t> node_opt = std::nullopt; // go maxnodes N
 
                 std::string token;
                 while (ss >> token) {
@@ -60,6 +65,17 @@ public:
                         output_score = true;
                     } else if (token == "nodes") {
                         output_nodes = true;
+                    } else if (token == "instab") {
+                        output_instab = true;
+                    } else if (token == "totalnodes") {
+                        output_total_nodes = true;
+                    } else if (token == "searchdepth") {
+                        output_depth = true;
+                    } else if (token == "maxnodes") {
+                        std::int64_t n;
+                        if (ss >> n && n > 0) {
+                            node_opt = n;
+                        }
                     } else if (token == "depth") { // New: Parse depth command
                         int d;
                         if (ss >> d) {
@@ -75,13 +91,27 @@ public:
                 }
 
                 // Pass the optional depth to the search function
-                SearchResult result = get_best_move(*board, remaining_time_ms, tt, depth_opt);
+                SearchResult result = get_best_move(*board, remaining_time_ms, tt, depth_opt, node_opt);
 
                 if (output_score) {
                     std::cout << "info score " << result.score << std::endl;
                 }
                 if (output_nodes) {
                     std::cout << "info nodes " << result.nodes << std::endl;
+                }
+
+                if (output_total_nodes) {
+                    std::cout << "info totalnodes " << result.total_nodes << std::endl;
+                }
+
+                if (output_instab) {
+                    std::cout << "info aspflips " << result.asp_flips
+                              << " aspretries " << result.asp_retries << std::endl;
+                }
+
+                if (output_depth) {
+                    std::cout << "info searchdepth " << result.completed_depth
+                              << " timedout " << result.timed_out << std::endl;
                 }
 
                 if (!result.best_move) {

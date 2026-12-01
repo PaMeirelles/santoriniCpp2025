@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(Paladini_9.2_Prophet)
+project(Paladini_15.0.0_Kimura)
 
 set(CMAKE_CXX_STANDARD 20)
 
@@ -18,13 +18,15 @@ add_library(
 # # MAIN EXECUTABLE
 # # This is your main application.
 # ############################################################################
-add_executable(Paladini_9.2_Prophet src/main.cpp src/board.cpp src/moves.cpp)
+function(add_dusk_build target multiplier_tenths)
+    add_executable(${target} src/main.cpp src/board.cpp src/moves.cpp)
+    target_compile_definitions(${target} PRIVATE DUSK_NEXT_DEPTH_TENTHS=${multiplier_tenths})
+endfunction()
 
-# Link the main executable against the engine library.
-target_link_libraries(
-        Paladini_9.2_Prophet
-        PRIVATE santorini_engine
-)
+add_dusk_build(Paladini_15.0.0_Kimura 15)
+# Kimura: Solar without null-move pruning (search.h NULL_MODE 1). NULL_MODE 2/3 and
+# NULL_R_BY_DEPTH are the 15.1.0-15.3.0 study builds, kept for reproduction.
+target_compile_definitions(Paladini_15.0.0_Kimura PRIVATE NULL_MODE=1)
 
 # ############################################################################
 # # TESTING
