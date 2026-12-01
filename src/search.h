@@ -625,6 +625,7 @@ inline SearchResult get_best_move(
             result.best_move = std::move(best_move);
             result.score = prev_score;
             result.nodes = nodes_searched;
+            result.total_nodes = total_nodes;
             result.completed_depth = depth;
             return result;
         }
