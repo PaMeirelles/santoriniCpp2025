@@ -22,7 +22,7 @@ TEST(AthenaTests, athena_power_works) {
     Board board = create_board(blocks,
                                {0, 2}, {3, 4}, // Gray workers at 0,2; Blue workers at 3,4
                                1, // Gray's turn
-                               Constants::God::ATHENA, Constants::God::APOLLO);
+                               Constants::God::ATHENA, Constants::God::OLD_APOLLO);
 
     // Gray moves from 0 (height=0) to 1 (height=1) => that's an "up" move
     Moves::Move move_athena(0, 1, 5, Constants::God::ATHENA); // From 0, to 1, build at 5
@@ -40,7 +40,7 @@ TEST(AthenaTests, athena_power_works) {
     board._blocks[8] = 1; // Adjacent square 8, height 1 (an upward move)
 
     // Blue tries from 3->8 (adjacent), that's an up move => should fail due to Athena's effect
-    Moves::Move move_apollo(3, 8, 2, Constants::God::APOLLO); // From 3, to 8, build at 2
+    Moves::Move move_apollo(3, 8, 2, Constants::God::OLD_APOLLO); // From 3, to 8, build at 2
     EXPECT_FALSE(is_move_in_generated_list(board, move_apollo)) << "Apollo's upward move should be invalid due to Athena's power";
 }
 //----------------------------------------------------------------------------------------------------------------------
@@ -62,7 +62,7 @@ TEST(AthenaTests, opponent_generated_moves_do_not_climb_after_athena_up) {
                                {3, 4},
                                1,  // Gray's turn
                                Constants::God::ATHENA,
-                               Constants::God::APOLLO);
+                               Constants::God::OLD_APOLLO);
 
     // Adjust blocks so that an up move is available for Gray as Athena.
     // For example, move Gray's worker from square 0 (at level 0) to square 1.
@@ -105,7 +105,7 @@ TEST(AthenaTests, athena_opponent_no_move_loses) {
     Board board = create_board(blocks,
                                {0, 1}, {3, 4}, // Gray workers 0,1; Blue workers 3,4
                                -1, // It's currently Blue's turn, Athena is Blue
-                               Constants::God::APOLLO, Constants::God::ATHENA);
+                               Constants::God::OLD_APOLLO, Constants::God::ATHENA);
 
     // Athena (Blue) moves up from 3 (height 0) to 2 (height 1), building on 8.
     // After this move, it becomes Gray's turn, and Athena's effect should apply.

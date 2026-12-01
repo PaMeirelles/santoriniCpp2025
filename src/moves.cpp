@@ -60,7 +60,7 @@ namespace Santorini::Moves {
                 break;
             }
 
-            case Constants::God::HERMES: {
+            case Constants::God::OLD_HERMES: {
                 auto blocks = board.get_blocks();
                 if (!adj_ok(from_sq, to_sq) || blocks[to_sq] - blocks[from_sq] > 1) {
                     std::vector<sq_i> path = find_hermes_path(from_sq, to_sq, board);
@@ -73,6 +73,17 @@ namespace Santorini::Moves {
                     text += square_to_text(to_sq);
                     text += square_to_text(build_sq);
                 }
+                break;
+            }
+
+            // Destinations only: "f t b", or "f1 t1 f2 t2 b" when the other worker also walks.
+            case Constants::God::HERMES: {
+                text += square_to_text(to_sq);
+                if (from2 >= 0) {
+                    text += square_to_text(from2);
+                    text += square_to_text(to2);
+                }
+                text += square_to_text(build_sq);
                 break;
             }
 

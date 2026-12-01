@@ -18,7 +18,7 @@ namespace Santorini {
         blocks[0] = 2;
 
         // Gray is Pan.
-        Board board = create_board(blocks, {0, 2}, {3, 4}, 1, Constants::God::PAN, Constants::God::APOLLO);
+        Board board = create_board(blocks, {0, 2}, {3, 4}, 1, Constants::God::PAN, Constants::God::OLD_APOLLO);
 
         // Move from 0 (height 2) down to 1 (height 0), a difference of -2.
         Moves::Move move(0, 1, 5, Constants::God::PAN);

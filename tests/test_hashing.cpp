@@ -30,16 +30,16 @@ namespace Santorini {
         blocks_h2_at_0.fill(0);
         blocks_h2_at_0[0] = 2;
 
-        scenarios.push_back(create_board(std::nullopt, {0, 2}, {1, 3}, 1, Constants::God::APOLLO, Constants::God::APOLLO));
+        scenarios.push_back(create_board(std::nullopt, {0, 2}, {1, 3}, 1, Constants::God::OLD_APOLLO, Constants::God::OLD_APOLLO));
         scenarios.push_back(create_board(std::nullopt, {0, 10}, {23, 24}, 1, Constants::God::ARTEMIS, Constants::God::ARTEMIS));
-        scenarios.push_back(create_board(blocks_h1_at_1, {0, 10}, {23, 24}, 1, Constants::God::ATHENA, Constants::God::APOLLO));
-        scenarios.push_back(create_board(std::nullopt, {0, 10}, {23, 24}, 1, Constants::God::ATLAS, Constants::God::APOLLO));
-        scenarios.push_back(create_board(std::nullopt, {0, 10}, {23, 24}, 1, Constants::God::DEMETER, Constants::God::APOLLO));
-        scenarios.push_back(create_board(blocks_h2_at_2, {0, 10}, {23, 24}, 1, Constants::God::HEPHAESTUS, Constants::God::APOLLO));
-        scenarios.push_back(create_board(std::nullopt, {0, 10}, {23, 24}, 1, Constants::God::HERMES, Constants::God::APOLLO));
-        scenarios.push_back(create_board(std::nullopt, {6, 2}, {7, 3}, 1, Constants::God::MINOTAUR, Constants::God::APOLLO));
-        scenarios.push_back(create_board(blocks_h2_at_0, {0, 2}, {23, 24}, 1, Constants::God::PAN, Constants::God::APOLLO));
-        scenarios.push_back(create_board(std::nullopt, {0, 10}, {23, 24}, 1, Constants::God::PROMETHEUS, Constants::God::APOLLO));
+        scenarios.push_back(create_board(blocks_h1_at_1, {0, 10}, {23, 24}, 1, Constants::God::ATHENA, Constants::God::OLD_APOLLO));
+        scenarios.push_back(create_board(std::nullopt, {0, 10}, {23, 24}, 1, Constants::God::ATLAS, Constants::God::OLD_APOLLO));
+        scenarios.push_back(create_board(std::nullopt, {0, 10}, {23, 24}, 1, Constants::God::DEMETER, Constants::God::OLD_APOLLO));
+        scenarios.push_back(create_board(blocks_h2_at_2, {0, 10}, {23, 24}, 1, Constants::God::HEPHAESTUS, Constants::God::OLD_APOLLO));
+        scenarios.push_back(create_board(std::nullopt, {0, 10}, {23, 24}, 1, Constants::God::OLD_HERMES, Constants::God::OLD_APOLLO));
+        scenarios.push_back(create_board(std::nullopt, {6, 2}, {7, 3}, 1, Constants::God::MINOTAUR, Constants::God::OLD_APOLLO));
+        scenarios.push_back(create_board(blocks_h2_at_0, {0, 2}, {23, 24}, 1, Constants::God::PAN, Constants::God::OLD_APOLLO));
+        scenarios.push_back(create_board(std::nullopt, {0, 10}, {23, 24}, 1, Constants::God::PROMETHEUS, Constants::God::OLD_APOLLO));
 
         // Pan's reply expires the active Athena restriction in replay 240022.
         scenarios.emplace_back("0N1N1B0N0N0N0B0N0N0N0N0N0G0N0N0N0N1G0N0N0N0N1N0N0N0821");
@@ -56,13 +56,13 @@ namespace Santorini {
 
     TEST(TestBoardHashing, TurnAffectsHash) {
         Board b1(POS_1);
-        Board b2 = create_board(std::nullopt, {3, 11}, {2, 8}, -1, Constants::God::ATLAS, Constants::God::APOLLO);
+        Board b2 = create_board(std::nullopt, {3, 11}, {2, 8}, -1, Constants::God::ATLAS, Constants::God::OLD_APOLLO);
         EXPECT_NE(b1.get_hash(), b2.get_hash());
     }
 
     TEST(TestBoardHashing, AthenaFlagAffectsHash) {
         Board b1(POS_1);
-        Board b2 = create_board(std::nullopt, {3, 11}, {2, 8}, 1, Constants::God::ATLAS, Constants::God::APOLLO, true);
+        Board b2 = create_board(std::nullopt, {3, 11}, {2, 8}, 1, Constants::God::ATLAS, Constants::God::OLD_APOLLO, true);
         EXPECT_NE(b1.get_hash(), b2.get_hash());
     }
 

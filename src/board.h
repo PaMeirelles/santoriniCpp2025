@@ -7,6 +7,8 @@
 #include <memory>
 #include "moves.h"
 #include "constants.h"
+#include <bit>
+#include <cstdint>
 
 namespace Santorini {
 
@@ -107,7 +109,7 @@ std::vector<Moves::Move> _generate_minotaur_moves() const;
 std::vector<Moves::Move> _generate_pan_moves() const;
 std::vector<Moves::Move> _generate_prometheus_moves() const;
 
-std::vector<Moves::Move> _generate_climber_apollo_moves() const;
+std::vector<Moves::Move> _generate_climber_apollo_moves(bool swap_up) const;
 std::vector<Moves::Move> _generate_climber_artemis_moves() const;
 std::vector<Moves::Move> _generate_climber_athena_moves() const;
 std::vector<Moves::Move> _generate_climber_atlas_moves() const;
@@ -128,6 +130,14 @@ std::vector<Moves::Move> _generate_quiet_hermes_moves() const;
 std::vector<Moves::Move> _generate_quiet_minotaur_moves() const;
 std::vector<Moves::Move> _generate_quiet_pan_moves() const;
 std::vector<Moves::Move> _generate_quiet_prometheus_moves() const;
+
+// Hermes (both workers walk with the power).
+void _relocate_pair(sq_i from1, sq_i to1, sq_i from2, sq_i to2);
+uint32_t _level_reach(sq_i start, uint32_t blocked) const;
+std::array<uint32_t, 25> _hermes_power_finals() const;
+std::vector<Moves::Move> _generate_climber_hermes_power_moves() const;
+std::vector<Moves::Move> _generate_quiet_hermes_power_moves() const;
+bool _hermes_power_move_is_valid(const Moves::Move& move) const;
 
 
 

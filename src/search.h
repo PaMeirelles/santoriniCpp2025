@@ -97,7 +97,8 @@ inline int side_to_move_mobility(const Board& board) {
     const auto& blocks = board.get_blocks();
     const bool p1 = board.get_turn() == 1;
     const auto god = board.get_current_god();
-    const bool can_enter_opponent = god == Constants::God::APOLLO || god == Constants::God::MINOTAUR;
+    const bool can_enter_opponent = god == Constants::God::OLD_APOLLO || god == Constants::God::APOLLO ||
+                                    god == Constants::God::MINOTAUR;
     const int max_up = board.get_prevent_up_next_turn() ? 0 : 1;
     int count = 0;
     for (int w = p1 ? 0 : 2; w < (p1 ? 2 : 4); ++w) {

@@ -3,6 +3,7 @@
 #include "../../src/board.h"
 #include "../../src/constants.h"
 #include "../../src/moves.h"
+#include <algorithm>
 #include <vector>
 #include <optional>
 

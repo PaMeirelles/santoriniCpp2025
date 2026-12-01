@@ -21,7 +21,7 @@ namespace Santorini {
         Board board = create_board(blocks,
                                    {0, 2}, {1, 3}, // Gray workers at 0,2; Blue workers at 1,3
                                    1, // Gray's turn
-                                   Constants::God::MINOTAUR, Constants::God::APOLLO);
+                                   Constants::God::MINOTAUR, Constants::God::OLD_APOLLO);
 
         // Attempt push from 0->1 => that's up 2 levels => invalid
         Moves::Move move(0, 1, 5, Constants::God::MINOTAUR);
@@ -29,7 +29,7 @@ namespace Santorini {
     }
 
     TEST(MinotaurTests, cannot_push_off_edge) {
-        Board board = create_board(std::nullopt, {5, 20}, {0, 24}, 1, Constants::God::MINOTAUR, Constants::God::APOLLO);
+        Board board = create_board(std::nullopt, {5, 20}, {0, 24}, 1, Constants::God::MINOTAUR, Constants::God::OLD_APOLLO);
 
         // Gray is at 5. Blue is at 0.
         // Pushing Blue from 0 by moving from 5 is not a valid Minotaur move
@@ -39,7 +39,7 @@ namespace Santorini {
         // before the invalid move is attempted.
 
         // We create a new board with Gray at 5 and Blue at 0.
-        Board test_board = create_board(std::nullopt, {5, 20}, {0, 24}, 1, Constants::God::MINOTAUR, Constants::God::APOLLO);
+        Board test_board = create_board(std::nullopt, {5, 20}, {0, 24}, 1, Constants::God::MINOTAUR, Constants::God::OLD_APOLLO);
 
         // Gray tries to move from 5->0, which would push the opponent off the board.
         // From 5->0 is a vector (-5, 0). Push square is (0-5) = -5.
@@ -48,7 +48,7 @@ namespace Santorini {
     }
 
     TEST(MinotaurTests, cannot_build_where_you_push) {
-        Board board = create_board(std::nullopt, {0, 1}, {2, 4}, 1, Constants::God::MINOTAUR, Constants::God::APOLLO);
+        Board board = create_board(std::nullopt, {0, 1}, {2, 4}, 1, Constants::God::MINOTAUR, Constants::God::OLD_APOLLO);
 
         // Minotaur (Gray) at 1 tries to push opponent (Blue) at 2.
         // The push square is 3 (1->2 is vector (1,0), so 2+(1,0) = 3).
@@ -66,7 +66,7 @@ namespace Santorini {
 
         // Gray worker 0 is at 2. Blue worker 0 is at 3.
         // It's Gray's turn (Minotaur). Gray will move from 2 to 3, pushing Blue to 4.
-        Board board = create_board(blocks, {2, 1}, {3, 5}, 1, Constants::God::MINOTAUR, Constants::God::APOLLO);
+        Board board = create_board(blocks, {2, 1}, {3, 5}, 1, Constants::God::MINOTAUR, Constants::God::OLD_APOLLO);
 
         // Minotaur moves from 2->3, pushing Blue worker from 3->4.
         // The pushed worker lands on a level 3 block, but this does not count as a win.

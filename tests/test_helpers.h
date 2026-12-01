@@ -39,8 +39,8 @@ inline std::string make_position(
     }
 
     pos_str += (turn == 1 ? '0' : '1');
-    pos_str += std::to_string(static_cast<int>(god_gray));
-    pos_str += std::to_string(static_cast<int>(god_blue));
+    pos_str += Constants::god_to_char(god_gray);
+    pos_str += Constants::god_to_char(god_blue);
     pos_str += (athena_up ? '1' : '0');
     return pos_str;
 }
@@ -53,7 +53,7 @@ inline Board create_board(
     std::pair<sq_i, sq_i> gray_workers = {0, 10},
     std::pair<sq_i, sq_i> blue_workers = {23, 24},
     int turn = 1,
-    Constants::God god_gray = Constants::God::APOLLO,
+    Constants::God god_gray = Constants::God::OLD_APOLLO,
     Constants::God god_blue = Constants::God::ARTEMIS,
     bool athena_up = false)
 {
