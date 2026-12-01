@@ -11,13 +11,13 @@ namespace Santorini {
 
 TEST(FullUnmakeMoveTests, MakeUnmakeRestoresBoardStateAndHash) {
     std::vector<Constants::God> all_gods = {
-        Constants::God::APOLLO,
+        Constants::God::OLD_APOLLO,
         Constants::God::ARTEMIS,
         Constants::God::ATHENA,
         Constants::God::ATLAS,
         Constants::God::DEMETER,
         Constants::God::HEPHAESTUS,
-        Constants::God::HERMES,
+        Constants::God::OLD_HERMES,
         Constants::God::MINOTAUR,
         Constants::God::PAN,
         Constants::God::PROMETHEUS
@@ -60,7 +60,7 @@ TEST(FullUnmakeMoveTests, MakeUnmakeRestoresBoardStateAndHash) {
             for (const auto& workers : worker_sets) {
                 // Test with Gray active
                 Board board_gray = create_board(
-                    blocks, workers.first, workers.second, 1, god, Constants::God::APOLLO, false
+                    blocks, workers.first, workers.second, 1, god, Constants::God::OLD_APOLLO, false
                 );
                 uint64_t start_hash_gray = board_gray.get_hash();
                 std::string start_pos_gray = board_gray.to_text();
@@ -83,7 +83,7 @@ TEST(FullUnmakeMoveTests, MakeUnmakeRestoresBoardStateAndHash) {
 
                 // Test with Blue active
                 Board board_blue = create_board(
-                    blocks, workers.first, workers.second, -1, Constants::God::APOLLO, god, false
+                    blocks, workers.first, workers.second, -1, Constants::God::OLD_APOLLO, god, false
                 );
                 uint64_t start_hash_blue = board_blue.get_hash();
                 std::string start_pos_blue = board_blue.to_text();

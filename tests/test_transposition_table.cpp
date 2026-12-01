@@ -15,7 +15,7 @@ protected:
 
 // Test storing an entry and probing it for an exact score match.
 TEST_F(TranspositionTableTest, ProbeExactScore) {
-    Moves::Move move(0, 5, 6, Constants::God::APOLLO);
+    Moves::Move move(0, 5, 6, Constants::God::OLD_APOLLO);
     int score = 100;
     int depth = 5;
     char flag = 'E'; // Exact score
@@ -38,7 +38,7 @@ TEST_F(TranspositionTableTest, ProbeExactScore) {
 
 // Test when the stored score is a lower bound and causes a beta-cutoff.
 TEST_F(TranspositionTableTest, ProbeBetaCutoff) {
-    Moves::Move move(0, 5, 6, Constants::God::APOLLO);
+    Moves::Move move(0, 5, 6, Constants::God::OLD_APOLLO);
     int score = 200; // A score that will be >= beta
     int depth = 5;
     char flag = 'B'; // Lower bound (beta)
@@ -62,7 +62,7 @@ TEST_F(TranspositionTableTest, ProbeBetaCutoff) {
 
 // Test when the stored score is an upper bound and causes an alpha-cutoff.
 TEST_F(TranspositionTableTest, ProbeAlphaCutoff) {
-    Moves::Move move(0, 5, 6, Constants::God::APOLLO);
+    Moves::Move move(0, 5, 6, Constants::God::OLD_APOLLO);
     int score = 0; // A score that will be <= alpha
     int depth = 5;
     char flag = 'A'; // Upper bound (alpha)
@@ -86,7 +86,7 @@ TEST_F(TranspositionTableTest, ProbeAlphaCutoff) {
 
 // Test that no cutoff occurs if the stored entry's depth is insufficient.
 TEST_F(TranspositionTableTest, ProbeInsufficientDepth) {
-    Moves::Move move(0, 5, 6, Constants::God::APOLLO);
+    Moves::Move move(0, 5, 6, Constants::God::OLD_APOLLO);
     int score = 100;
     int depth = 4; // Stored depth is less than search depth
     char flag = 'E';
@@ -108,7 +108,7 @@ TEST_F(TranspositionTableTest, ProbeInsufficientDepth) {
 
 
 TEST_F(TranspositionTableTest, ClearTable) {
-    Moves::Move move(0, 5, 6, Constants::God::APOLLO);
+    Moves::Move move(0, 5, 6, Constants::God::OLD_APOLLO);
     tt.store(board, move, 100, 5, 'E');
     ASSERT_EQ(tt.new_writes, 1);
 
@@ -129,7 +129,7 @@ TEST_F(TranspositionTableTest, ClearTable) {
 }
 
 TEST_F(TranspositionTableTest, ProbePVMove) {
-    Moves::Move move(0, 5, 6, Constants::God::APOLLO);
+    Moves::Move move(0, 5, 6, Constants::God::OLD_APOLLO);
     tt.store(board, move, 123, 8, 'E');
 
     auto [pv_move, pv_score] = tt.probe_pv_move(board);
@@ -141,18 +141,18 @@ TEST_F(TranspositionTableTest, ProbePVMove) {
 
 TEST_F(TranspositionTableTest, ProbePVLine) {
     Board b1 = create_board();
-    Moves::Move move1(0, 5, 6, Constants::God::APOLLO);
+    Moves::Move move1(0, 5, 6, Constants::God::OLD_APOLLO);
     tt.store(b1, move1, 100, 5, 'E');
 
     Board b2 = create_board();
     b2.make_move(move1);
-    Moves::Move move2(23, 18, 17, Constants::God::APOLLO); // Blue's move
+    Moves::Move move2(23, 18, 17, Constants::God::OLD_APOLLO); // Blue's move
     tt.store(b2, move2, -50, 4, 'E');
 
     Board b3 = create_board();
     b3.make_move(move1);
     b3.make_move(move2);
-    Moves::Move move3(5, 4, 3, Constants::God::APOLLO);
+    Moves::Move move3(5, 4, 3, Constants::God::OLD_APOLLO);
     tt.store(b3, move3, 110, 3, 'E');
 
     // Reconstruct the PV line from the initial board state

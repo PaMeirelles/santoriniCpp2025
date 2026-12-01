@@ -21,7 +21,7 @@ namespace Santorini {
         Board board = create_board(blocks,
                                    {0, 2}, {1, 3}, // Gray workers at 0,2; Blue workers at 1,3
                                    1, // Gray's turn
-                                   Constants::God::ATLAS, Constants::God::APOLLO);
+                                   Constants::God::ATLAS, Constants::God::OLD_APOLLO);
 
         // Gray uses Atlas power to move from 0->5, then build a dome at 6
         Moves::Move move_atlas(0, 5, 6, Constants::God::ATLAS);
@@ -35,7 +35,7 @@ namespace Santorini {
 
         // Now it's Blue's turn (board.turn should be -1 for Blue).
         // Blue tries to move onto square 6 (the dome) => should be invalid
-        Moves::Move move_blue(1, 6, 2, Constants::God::APOLLO); // Blue worker at 1 tries to move to 6, build at 2
+        Moves::Move move_blue(1, 6, 2, Constants::God::OLD_APOLLO); // Blue worker at 1 tries to move to 6, build at 2
         EXPECT_FALSE(is_move_in_generated_list(board, move_blue)) << "Opponent should not be able to move onto a dome";
     }
 

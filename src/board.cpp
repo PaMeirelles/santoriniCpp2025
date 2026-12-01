@@ -82,11 +82,11 @@ namespace Santorini {
 
     else throw std::invalid_argument("Invalid turn character");
 
-    int god1_val = position[51] - '0';
+    int god1_val = Constants::god_from_char(position[51]);
 
-    int god2_val = position[52] - '0';
+    int god2_val = Constants::god_from_char(position[52]);
 
-    if (god1_val < 0 || god1_val > 9 || god2_val < 0 || god2_val > 9) {
+    if (god1_val < 0 || god2_val < 0) {
 
       throw std::invalid_argument("Invalid god ID");
 
@@ -133,9 +133,9 @@ namespace Santorini {
 
     pos_str += (_turn == 1 ? '0' : '1');
 
-    pos_str += std::to_string(static_cast < int > (_gods[0]));
+    pos_str += Constants::god_to_char(_gods[0]);
 
-    pos_str += std::to_string(static_cast < int > (_gods[1]));
+    pos_str += Constants::god_to_char(_gods[1]);
 
     pos_str += (_prevent_up_next_turn ? '1' : '0');
 
@@ -520,7 +520,8 @@ namespace Santorini {
         if (_blocks[to_sq] == 4) continue;
         int from_h = _blocks[w_pos];
         int to_h = _blocks[to_sq];
-        if (god == Constants::God::HERMES) {
+        if (god == Constants::God::OLD_HERMES || god == Constants::God::HERMES) {
+          // Hermes can always stay put and build on a free neighbour.
           if (is_free(to_sq)) {
             return true;
           }
@@ -540,7 +541,7 @@ namespace Santorini {
           }
         } else { // Square is occupied
           if (_is_opponent_worker( * occupant)) {
-            if (god == Constants::God::APOLLO) {
+            if (god == Constants::God::OLD_APOLLO || (god == Constants::God::APOLLO && to_h <= from_h)) {
               // Apollo swap: the current worker moves to `to_sq`, the opponent worker moves to `w_pos`.
               // A valid Apollo move requires a subsequent valid build from the new position (`to_sq`).
               for (sq_i build_sq: Constants::NEIGHBOURS[to_sq]) {
@@ -591,7 +592,19 @@ namespace Santorini {
  */
 void Board::_execute_god_move(const Moves::Move& move) {
   switch (move.god) {
-    case Constants::God::APOLLO: {
+    case Constants::God::HERMES: {
+      _last_move_height_diff = _blocks[move.to_sq] - _blocks[move.from_sq];
+      if (move.from2 >= 0) {
+        _relocate_pair(move.from_sq, move.to_sq, move.from2, move.to2);
+      } else {
+        _move_worker(move.from_sq, move.to_sq);
+      }
+      _inc_block(move.build_sq);
+      break;
+    }
+
+    case Constants::God::APOLLO:
+    case Constants::God::OLD_APOLLO: {
       auto opponent_idx_opt = _which_worker_is_here(move.to_sq);
 
       if (opponent_idx_opt.has_value()) {
@@ -665,7 +678,7 @@ void Board::_execute_god_move(const Moves::Move& move) {
     // This includes Artemis, Hermes, and Pan, as their special powers relate
     // to move *generation* or win *conditions*, not the execution of a single move.
     case Constants::God::ARTEMIS:
-    case Constants::God::HERMES:
+    case Constants::God::OLD_HERMES:
     case Constants::God::PAN: {
       default:
         _last_move_height_diff = _blocks[move.to_sq] - _blocks[move.from_sq];
@@ -681,7 +694,19 @@ void Board::_undo_god_move(const Moves::Move& move) {
   _prevent_up_next_turn = move.had_athena_flag;
 
   switch (move.god) {
-    case Constants::God::APOLLO: {
+    case Constants::God::HERMES: {
+      _dec_block(move.build_sq);
+      if (move.from2 >= 0) {
+        _relocate_pair(move.to_sq, move.from_sq, move.to2, move.from2);
+      } else {
+        _move_worker_back(*_which_worker_is_here(move.to_sq), move.from_sq);
+      }
+      _last_move_height_diff = 0;
+      break;
+    }
+
+    case Constants::God::APOLLO:
+    case Constants::God::OLD_APOLLO: {
       _dec_block(move.build_sq);
 
       auto opponent_idx_opt = _which_worker_is_here(move.from_sq);
@@ -736,7 +761,7 @@ void Board::_undo_god_move(const Moves::Move& move) {
     }
 
     case Constants::God::ARTEMIS:
-    case Constants::God::HERMES:
+    case Constants::God::OLD_HERMES:
     case Constants::God::PAN:
     default: {
       _dec_block(move.build_sq);
@@ -766,8 +791,12 @@ bool Board::_blocked_by_athena(const int from_sq, const int to_sq) const {
     int current_player_idx = (_turn == 1) ? 0 : 1;
 
     switch (_gods[current_player_idx]) {
+      case Constants::God::OLD_APOLLO:
+        return _generate_climber_apollo_moves(true);
       case Constants::God::APOLLO:
-        return _generate_climber_apollo_moves();
+        return _generate_climber_apollo_moves(false);
+      case Constants::God::HERMES:
+        return _generate_climber_hermes_power_moves();
       case Constants::God::ARTEMIS:
         return _generate_climber_artemis_moves();
       case Constants::God::ATHENA:
@@ -778,7 +807,7 @@ bool Board::_blocked_by_athena(const int from_sq, const int to_sq) const {
         return _generate_climber_demeter_moves();
       case Constants::God::HEPHAESTUS:
         return _generate_climber_hephaestus_moves();
-      case Constants::God::HERMES:
+      case Constants::God::OLD_HERMES:
         return _generate_climber_hermes_moves();
       case Constants::God::MINOTAUR:
         return _generate_climber_minotaur_moves();
@@ -795,8 +824,11 @@ bool Board::_blocked_by_athena(const int from_sq, const int to_sq) const {
     int current_player_idx = (_turn == 1) ? 0 : 1;
 
     switch (_gods[current_player_idx]) {
+      case Constants::God::OLD_APOLLO:
       case Constants::God::APOLLO:
         return _generate_quiet_apollo_moves();
+      case Constants::God::HERMES:
+        return _generate_quiet_hermes_power_moves();
       case Constants::God::ARTEMIS:
         return _generate_quiet_artemis_moves();
       case Constants::God::ATHENA:
@@ -807,7 +839,7 @@ bool Board::_blocked_by_athena(const int from_sq, const int to_sq) const {
         return _generate_quiet_demeter_moves();
       case Constants::God::HEPHAESTUS:
         return _generate_quiet_hephaestus_moves();
-      case Constants::God::HERMES:
+      case Constants::God::OLD_HERMES:
         return _generate_quiet_hermes_moves();
       case Constants::God::MINOTAUR:
         return _generate_quiet_minotaur_moves();
@@ -820,7 +852,7 @@ bool Board::_blocked_by_athena(const int from_sq, const int to_sq) const {
   }
 
 // --- Apollo ---
-std::vector<Moves::Move> Board::_generate_climber_apollo_moves() const {
+std::vector<Moves::Move> Board::_generate_climber_apollo_moves(bool swap_up) const {
   std::vector<Moves::Move> moves;
     moves.reserve(250);
   int start_idx = (_turn == 1) ? 0 : 2;
@@ -835,6 +867,7 @@ std::vector<Moves::Move> Board::_generate_climber_apollo_moves() const {
 
       auto occupant = _which_worker_is_here(to_sq);
       if (_blocks[to_sq] == 4 || (occupant && _is_ally_worker(*occupant))) continue;
+      if (occupant && !swap_up) continue; // Apollo only swaps level or down
 
       for (sq_i build_sq : Constants::NEIGHBOURS[to_sq]) {
         if (build_sq == to_sq) continue;
@@ -842,7 +875,7 @@ std::vector<Moves::Move> Board::_generate_climber_apollo_moves() const {
           if (occupant || _blocks[build_sq] == 4) continue;
         } else if (!is_free(build_sq)) continue;
         const auto win = _blocks[to_sq] == 3;
-        auto mv = Moves::Move(from_sq, to_sq, build_sq, Constants::God::APOLLO);
+        auto mv = Moves::Move(from_sq, to_sq, build_sq, get_current_god());
         mv.winning = win;
         moves.emplace_back(mv);
       }
@@ -871,7 +904,7 @@ std::vector<Moves::Move> Board::_generate_quiet_apollo_moves() const {
         if (build_sq == from_sq) {
           if (occupant || _blocks[build_sq] == 4) continue;
         } else if (!is_free(build_sq)) continue;
-        moves.emplace_back(from_sq, to_sq, build_sq, Constants::God::APOLLO);
+        moves.emplace_back(from_sq, to_sq, build_sq, get_current_god());
       }
     }
   }
@@ -1251,7 +1284,7 @@ std::vector<Moves::Move> Board::_generate_climber_hermes_moves() const {
             for (sq_i build_sq : Constants::NEIGHBOURS[to_sq]) {
                 if (_build_ok(from_sq, to_sq, build_sq)) {
                     const auto win = _blocks[to_sq] == 3;
-                    auto mv = Moves::Move(from_sq, to_sq, build_sq, Constants::God::HERMES);
+                    auto mv = Moves::Move(from_sq, to_sq, build_sq, Constants::God::OLD_HERMES);
                     mv.winning = win;
                     moves.emplace_back(mv);
                 }
@@ -1276,7 +1309,7 @@ std::vector<Moves::Move> Board::_generate_quiet_hermes_moves() const {
             if (_blocked_by_athena(from_sq, to_sq)) continue;
             for (sq_i build_sq : Constants::NEIGHBOURS[to_sq]) {
                 if (_build_ok(from_sq, to_sq, build_sq)) {
-                    moves.emplace_back(from_sq, to_sq, build_sq, Constants::God::HERMES);
+                    moves.emplace_back(from_sq, to_sq, build_sq, Constants::God::OLD_HERMES);
                 }
             }
         }
@@ -1284,7 +1317,7 @@ std::vector<Moves::Move> Board::_generate_quiet_hermes_moves() const {
         // Build without moving (inherently quiet)
         for (sq_i build_sq : Constants::NEIGHBOURS[from_sq]) {
             if (_build_ok(from_sq, from_sq, build_sq)) {
-                moves.emplace_back(from_sq, from_sq, build_sq, Constants::God::HERMES);
+                moves.emplace_back(from_sq, from_sq, build_sq, Constants::God::OLD_HERMES);
             }
         }
 
@@ -1301,7 +1334,7 @@ std::vector<Moves::Move> Board::_generate_quiet_hermes_moves() const {
                 visited[next_sq] = true;
                 for (sq_i build_sq : Constants::NEIGHBOURS[next_sq]) {
                     if (_build_ok(from_sq, next_sq, build_sq)) {
-                        moves.emplace_back(from_sq, next_sq, build_sq, Constants::God::HERMES);
+                        moves.emplace_back(from_sq, next_sq, build_sq, Constants::God::OLD_HERMES);
                     }
                 }
                 q.push_back(next_sq);
@@ -1309,6 +1342,157 @@ std::vector<Moves::Move> Board::_generate_quiet_hermes_moves() const {
         }
     }
     return moves;
+}
+
+// --- Hermes ---
+// A turn is either a normal move (one worker, one step, its level may change, it builds) or the
+// power: each worker walks along its own level, one after the other, then either one builds.
+// Climbs are normal moves only. Quiet moves are the downward steps plus every power result.
+// Same-level single steps are power results too, so they are generated once, as power moves.
+// Workers are interchangeable, so the power is generated by final squares, not by route: each
+// unordered pair of end squares appears once, whatever order or path reaches it.
+
+void Board::_relocate_pair(sq_i from1, sq_i to1, sq_i from2, sq_i to2) {
+  const int w1 = _workers_map[from1];
+  const int w2 = _workers_map[from2];
+  const int p = _player_of_worker(w1);
+  _xor_hash(Constants::ZOBRIST_WORKERS[from1][p] ^ Constants::ZOBRIST_WORKERS[from2][p] ^
+            Constants::ZOBRIST_WORKERS[to1][p] ^ Constants::ZOBRIST_WORKERS[to2][p]);
+  _workers_map[from1] = -1;
+  _workers_map[from2] = -1;
+  _workers[w1] = to1;
+  _workers[w2] = to2;
+  _workers_map[to1] = w1;
+  _workers_map[to2] = w2;
+}
+
+uint32_t Board::_level_reach(sq_i start, uint32_t blocked) const {
+  // `blocked`: opponents plus wherever the other own worker stands at that moment. The board
+  // itself is not changed between the two walks, so occupancy comes only from this mask.
+  const int8_t level = _blocks[start];
+  uint32_t seen = 1u << start;
+  sq_i stack[25];
+  int top = 0;
+  stack[top++] = start;
+  while (top) {
+    const sq_i sq = stack[--top];
+    for (sq_i next : Constants::NEIGHBOURS[sq]) {
+      if (((seen | blocked) >> next) & 1u || _blocks[next] != level) continue;
+      seen |= 1u << next;
+      stack[top++] = next;
+    }
+  }
+  return seen;
+}
+
+std::array<uint32_t, 25> Board::_hermes_power_finals() const {
+  // finals[x] has bit y set when the workers can end on x (first worker) and y (second).
+  std::array<uint32_t, 25> finals{};
+  const int start_idx = (_turn == 1) ? 0 : 2;
+  const sq_i a = _workers[start_idx];
+  const sq_i b = _workers[start_idx + 1];
+  const bool same_level = _blocks[a] == _blocks[b];
+  const uint32_t opponents = (1u << _workers[2 - start_idx]) | (1u << _workers[3 - start_idx]);
+  const uint32_t reach_a = _level_reach(a, opponents | (1u << b));
+  const uint32_t reach_b = _level_reach(b, opponents | (1u << a));
+  for (int order = 0; order < 2; ++order) {
+    const sq_i first = order ? b : a;
+    const sq_i second = order ? a : b;
+    const uint32_t reach_first = order ? reach_b : reach_a;
+    // On different levels the walks cannot meet, so the second reach does not depend on x.
+    const uint32_t reach_second_fixed = order ? reach_a : reach_b;
+    for (uint32_t xs = reach_first; xs; xs &= xs - 1) {
+      const int x = std::countr_zero(xs);
+      const uint32_t ys = same_level ? _level_reach(second, opponents | (1u << x)) : reach_second_fixed;
+      if (order == 0) finals[x] |= ys;
+      else for (uint32_t m = ys; m; m &= m - 1) finals[std::countr_zero(m)] |= 1u << x;
+    }
+    if (!same_level) break; // independent walks: the other order adds nothing
+  }
+  return finals;
+}
+
+std::vector<Moves::Move> Board::_generate_climber_hermes_power_moves() const {
+  // Climbs are normal moves: the same as Old Hermes.
+  auto moves = _generate_climber_hermes_moves();
+  for (auto& mv : moves) mv.god = Constants::God::HERMES;
+  return moves;
+}
+
+std::vector<Moves::Move> Board::_generate_quiet_hermes_power_moves() const {
+  std::vector<Moves::Move> moves;
+  moves.reserve(512);
+  const int start_idx = (_turn == 1) ? 0 : 2;
+  const sq_i a = _workers[start_idx];
+  const sq_i b = _workers[start_idx + 1];
+
+  // Normal moves down a level (the only quiet normal moves the power does not cover).
+  for (int i = 0; i < 2; ++i) {
+    const sq_i from_sq = _workers[start_idx + i];
+    for (sq_i to_sq : Constants::NEIGHBOURS[from_sq]) {
+      if (_blocks[to_sq] >= _blocks[from_sq] || !is_free(to_sq)) continue;
+      for (sq_i build_sq : Constants::NEIGHBOURS[to_sq]) {
+        if (_build_ok(from_sq, to_sq, build_sq)) {
+          moves.emplace_back(from_sq, to_sq, build_sq, Constants::God::HERMES);
+        }
+      }
+    }
+  }
+
+  // The power, one move per unordered pair of end squares and build square.
+  const auto finals = _hermes_power_finals();
+  const uint32_t opponents = (1u << _workers[2 - start_idx]) | (1u << _workers[3 - start_idx]);
+  for (int x = 0; x < 25; ++x) {
+    for (uint32_t ys = finals[x]; ys; ys &= ys - 1) {
+      const int y = std::countr_zero(ys);
+      // Keep (x, y) unless (y, x) also exists and comes first.
+      if (y < x && ((finals[y] >> x) & 1u)) continue;
+      uint32_t builds = 0;
+      for (sq_i s : Constants::NEIGHBOURS[x]) builds |= 1u << s;
+      for (sq_i s : Constants::NEIGHBOURS[y]) builds |= 1u << s;
+      builds &= ~((1u << x) | (1u << y) | opponents);
+      for (uint32_t m = builds; m; m &= m - 1) {
+        const sq_i build_sq = static_cast<sq_i>(std::countr_zero(m));
+        if (_blocks[build_sq] >= 4) continue;
+        // Name the moving worker first, so a one-worker walk reads as "f t b".
+        auto mv = x == a ? Moves::Move(b, static_cast<sq_i>(y), build_sq, Constants::God::HERMES)
+                         : Moves::Move(a, static_cast<sq_i>(x), build_sq, Constants::God::HERMES);
+        if (x != a && y != b) {
+          mv.from2 = b;
+          mv.to2 = static_cast<sq_i>(y);
+        }
+        moves.push_back(mv);
+      }
+    }
+  }
+  return moves;
+}
+
+bool Board::_hermes_power_move_is_valid(const Moves::Move& move) const {
+  // Phase 1 already checked that from_sq is ours and that it does not climb under Athena.
+  const int start_idx = (_turn == 1) ? 0 : 2;
+  const sq_i a = _workers[start_idx];
+  const sq_i b = _workers[start_idx + 1];
+  const sq_i other = move.from_sq == a ? b : a;
+  if (move.from2 >= 0 && move.from2 != other) return false;
+  const sq_i x = move.to_sq;
+  const sq_i y = move.from2 >= 0 ? move.to2 : other;
+  if (x == y || x < 0 || x > 24 || y < 0 || y > 24) return false;
+
+  // A normal move: one worker, one step, possibly changing level, and it builds.
+  if (move.from2 < 0 && move.from_sq != x && _complete_checks(move.from_sq, x, move.build_sq)) {
+    return true;
+  }
+  // The power: (x, y) is reachable for (from_sq, other), in either labelling.
+  // finals is labelled (a's end, b's end); the workers are alike, so either labelling counts.
+  const auto finals = _hermes_power_finals();
+  const bool reachable = ((finals[x] >> y) & 1u) || ((finals[y] >> x) & 1u);
+  if (!reachable) return false;
+  const sq_i build = move.build_sq;
+  if (build < 0 || build > 24 || build == x || build == y || _blocks[build] >= 4) return false;
+  const int occupant = _workers_map[build];
+  if (occupant != -1 && _is_opponent_worker(occupant)) return false;
+  return adj_ok(x, build) || adj_ok(y, build);
 }
 
 // --- Minotaur ---
@@ -1558,12 +1742,15 @@ std::vector<Moves::Move> Board::_generate_quiet_prometheus_moves() const {
             return _complete_checks(move.from_sq, move.to_sq, move.build_sq);
         }
 
-        case Constants::God::APOLLO: {
+        case Constants::God::APOLLO:
+        case Constants::God::OLD_APOLLO: {
             if (_blocks[move.to_sq] - _blocks[move.from_sq] > 1 || !adj_ok(move.from_sq, move.to_sq))
                 return false;
 
             auto occupant = _which_worker_is_here(move.to_sq);
             if (_blocks[move.to_sq] == 4 || (occupant && _is_ally_worker(*occupant)))
+                return false;
+            if (occupant && move.god == Constants::God::APOLLO && _blocks[move.to_sq] > _blocks[move.from_sq])
                 return false;
 
             // Build square cannot be where the opponent will be moved to.
@@ -1605,7 +1792,7 @@ std::vector<Moves::Move> Board::_generate_quiet_prometheus_moves() const {
             return true;
         }
 
-        case Constants::God::HERMES: {
+        case Constants::God::OLD_HERMES: {
             // Case 1: Standard one-step move.
             bool standard_move_ok = _move_checks(move.from_sq, move.to_sq);
 
@@ -1639,6 +1826,9 @@ std::vector<Moves::Move> Board::_generate_quiet_prometheus_moves() const {
 
             return _build_ok(move.from_sq, move.to_sq, move.build_sq);
         }
+
+        case Constants::God::HERMES:
+            return _hermes_power_move_is_valid(move);
 
         case Constants::God::MINOTAUR: {
             if (_blocks[move.to_sq] - _blocks[move.from_sq] > 1 || !adj_ok(move.from_sq, move.to_sq))

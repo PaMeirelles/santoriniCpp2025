@@ -67,6 +67,9 @@ namespace Moves {
 
       // Some gods
       std::optional<sq_i> extra_build_sq;
+      // Hermes' power: the other worker also walks, from2 -> to2 (-1 when it stays).
+      sq_i from2 = -1;
+      sq_i to2 = -1;
 
       // Reversibility
       std::optional<int> original_height;
@@ -84,7 +87,9 @@ namespace Moves {
              to_sq == other.to_sq &&
              build_sq == other.build_sq &&
              dome == other.dome &&
-             extra_build_sq == other.extra_build_sq;
+             extra_build_sq == other.extra_build_sq &&
+             from2 == other.from2 &&
+             to2 == other.to2;
     }
     bool operator<(const Move& other) const {
       return score > other.score;
