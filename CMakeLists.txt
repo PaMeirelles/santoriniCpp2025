@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(Paladini_14.0.0_Solar)
+project(Paladini_15.0.0_Kimura)
 
 set(CMAKE_CXX_STANDARD 20)
 
@@ -23,7 +23,10 @@ function(add_dusk_build target multiplier_tenths)
     target_compile_definitions(${target} PRIVATE DUSK_NEXT_DEPTH_TENTHS=${multiplier_tenths})
 endfunction()
 
-add_dusk_build(Paladini_14.0.0_Solar 15)
+add_dusk_build(Paladini_15.0.0_Kimura 15)
+# Kimura: Solar without null-move pruning (search.h NULL_MODE 1). NULL_MODE 2/3 and
+# NULL_R_BY_DEPTH are the 15.1.0-15.3.0 study builds, kept for reproduction.
+target_compile_definitions(Paladini_15.0.0_Kimura PRIVATE NULL_MODE=1)
 
 # ############################################################################
 # # TESTING

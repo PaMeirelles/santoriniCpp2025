@@ -72,6 +72,66 @@ inline int get_lmr_reduction(const int depth, const int move_index) {
 }
 
 
+// Null-move experiment switches (branch solar-nullmove-test).
+// NULL_MODE 0 = Solar as released, 1 = no null move, 2 = no null move before ply NULL_MIN_PLY,
+// 3 = no null move when the side to move has fewer than NULL_MIN_MOBILITY worker destinations.
+#ifndef NULL_MODE
+#define NULL_MODE 0
+#endif
+#ifndef NULL_MIN_PLY
+#define NULL_MIN_PLY 2
+#endif
+#ifndef NULL_MIN_MOBILITY
+#define NULL_MIN_MOBILITY 4
+#endif
+
+// Worker mobility of the side to move: the number of (worker, destination) pairs under the
+// movement rules, ignoring build choices. Counting destinations rather than generated moves keeps
+// the threshold comparable across gods: Demeter, Hephaestus, Atlas and Prometheus multiply the
+// move list by their build options, which says nothing about zugzwang. Apollo and Minotaur may
+// also move onto an opponent worker; Athena's restriction blocks moving up. Artemis/Hermes extra
+// steps are not counted (their first step is what matters for being stuck).
+inline int side_to_move_mobility(const Board& board) {
+    const auto& workers = board.get_workers();
+    const auto& wmap = board.get_workers_map();
+    const auto& blocks = board.get_blocks();
+    const bool p1 = board.get_turn() == 1;
+    const auto god = board.get_current_god();
+    const bool can_enter_opponent = god == Constants::God::APOLLO || god == Constants::God::MINOTAUR;
+    const int max_up = board.get_prevent_up_next_turn() ? 0 : 1;
+    int count = 0;
+    for (int w = p1 ? 0 : 2; w < (p1 ? 2 : 4); ++w) {
+        const int from = workers[w];
+        for (size_t k = 0; k < Constants::NEIGHBOURS[from].count; ++k) {
+            const int to = Constants::NEIGHBOURS[from].neighbours[k];
+            if (blocks[to] >= 4 || blocks[to] - blocks[from] > max_up) continue;
+            const int occ = wmap[to];
+            if (occ != -1) {
+                const bool opponent = p1 ? occ >= 2 : occ < 2;
+                if (!(opponent && can_enter_opponent)) continue;
+            }
+            ++count;
+        }
+    }
+    return count;
+}
+
+inline bool null_move_allowed(const Board& board, int ply) {
+#if NULL_MODE == 1
+    (void)board; (void)ply;
+    return false;
+#elif NULL_MODE == 2
+    (void)board;
+    return ply >= NULL_MIN_PLY;
+#elif NULL_MODE == 3
+    (void)ply;
+    return side_to_move_mobility(board) >= NULL_MIN_MOBILITY;
+#else
+    (void)board; (void)ply;
+    return true;
+#endif
+}
+
 inline int adaptive_null_reduction(int depth) {
     if (depth >= 8) return 3;
     if (depth >= 4) return 2;
@@ -87,6 +147,8 @@ inline bool is_mate(int score) {
 struct SearchResult {
     int completed_depth = 0;
     bool timed_out = false;
+    int asp_flips = 0;   // depths where the root failed low and high (bounds crossed)
+    int asp_retries = 0; // aspiration re-searches
     std::unique_ptr<Moves::Move> best_move = nullptr;
     int score = 0;
     std::int64_t nodes = 0;
@@ -360,10 +422,17 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
     }
 
     // Null Move Pruning
-    if (allow_null && depth >= adaptive_null_reduction(ply) + 1) {
+    // NULL_R_BY_DEPTH 1: the null-move reduction follows the remaining depth (as its parameter
+    // name says) instead of the ply; Solar passes the ply.
+#if defined(NULL_R_BY_DEPTH) && NULL_R_BY_DEPTH
+    const int null_r = adaptive_null_reduction(depth);
+#else
+    const int null_r = adaptive_null_reduction(ply);
+#endif
+    if (allow_null && depth >= null_r + 1 && null_move_allowed(search_info.board, ply)) {
         bool prevent_up = search_info.board.get_prevent_up_next_turn();
         search_info.board.make_null_move();
-        int score = -search(search_info, depth - 1 - adaptive_null_reduction(ply),
+        int score = -search(search_info, depth - 1 - null_r,
                         ply + 1, -beta, -beta + 1, tt, k_moves, false);
         search_info.board.unmake_null_move(prevent_up);
         if (score >= beta) {
@@ -560,6 +629,7 @@ inline SearchResult get_best_move(
     std::int64_t total_nodes = 0;
     std::int64_t nodes_used = 0;     // all depths so far, including aspiration retries (node mode)
     KillerMoves killers;
+    int asp_flips = 0, asp_retries = 0;
 
     for (int depth = 1; ; ++depth) {
         killers.clear();
@@ -568,6 +638,7 @@ inline SearchResult get_best_move(
 
         SearchInfo si(board, depth, end_time); // Moved outside the while loop
         if (node_budget) si.node_limit = *node_budget - nodes_used;
+        bool failed_low = false, failed_high = false;
 
         while (true) {
             int score = search(si, depth, 0, alpha, beta, tt, killers);
@@ -578,18 +649,26 @@ inline SearchResult get_best_move(
                 result.score = prev_score;
                 result.nodes = nodes_searched;
                 result.total_nodes = total_nodes + si.nodes;
-                result.completed_depth = depth - 1;
+                result.asp_flips = asp_flips;
+            result.asp_retries = asp_retries;
+            result.completed_depth = depth - 1;
                 result.timed_out = true;
                 return result;
             }
 
             if (score <= alpha) {
+                failed_low = true;
+                if (failed_high) ++asp_flips;
                 if (alpha == -MATE) break;
+                ++asp_retries;
                 alpha = -MATE;
                 continue;
             }
             if (score >= beta) {
+                failed_high = true;
+                if (failed_low) ++asp_flips;
                 if (beta == MATE) break;
+                ++asp_retries;
                 beta = MATE;
                 continue;
             }
@@ -613,6 +692,8 @@ inline SearchResult get_best_move(
             result.score = prev_score;
             result.nodes = nodes_searched;
             result.total_nodes = total_nodes;
+            result.asp_flips = asp_flips;
+            result.asp_retries = asp_retries;
             result.completed_depth = depth;
             return result;
         }
@@ -626,6 +707,8 @@ inline SearchResult get_best_move(
             result.score = prev_score;
             result.nodes = nodes_searched;
             result.total_nodes = total_nodes;
+            result.asp_flips = asp_flips;
+            result.asp_retries = asp_retries;
             result.completed_depth = depth;
             return result;
         }
@@ -640,7 +723,9 @@ inline SearchResult get_best_move(
                     result.score = prev_score;
                     result.nodes = nodes_searched;
                     result.total_nodes = total_nodes;
-                    result.completed_depth = depth;
+                    result.asp_flips = asp_flips;
+            result.asp_retries = asp_retries;
+            result.completed_depth = depth;
                     return result;
                 }
                 previous_depth_end = depth_end;

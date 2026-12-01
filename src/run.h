@@ -51,6 +51,7 @@ public:
                 bool output_nodes = false;
                 bool output_depth = false;
                 bool output_total_nodes = false;
+                bool output_instab = false;
                 std::optional<int> depth_opt = std::nullopt; // For depth-limited search
                 std::optional<std::int64_t> node_opt = std::nullopt; // go maxnodes N
 
@@ -64,6 +65,8 @@ public:
                         output_score = true;
                     } else if (token == "nodes") {
                         output_nodes = true;
+                    } else if (token == "instab") {
+                        output_instab = true;
                     } else if (token == "totalnodes") {
                         output_total_nodes = true;
                     } else if (token == "searchdepth") {
@@ -99,6 +102,11 @@ public:
 
                 if (output_total_nodes) {
                     std::cout << "info totalnodes " << result.total_nodes << std::endl;
+                }
+
+                if (output_instab) {
+                    std::cout << "info aspflips " << result.asp_flips
+                              << " aspretries " << result.asp_retries << std::endl;
                 }
 
                 if (output_depth) {
