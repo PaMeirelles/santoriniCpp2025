@@ -1,0 +1,17 @@
+{
+ "engine": "build/cube.exe",
+ "positions": "glub61-balanced24x100-2blocks",
+ "old_gods": "convert",
+ "node_budget": {"table": "blitz11-60s.json", "percentile": "p50", "scale": 1.0, "floor": 50000},
+ "iterations": 3000,
+ "alpha": 0.602, "gamma": 0.101, "A_ratio": 0.1,
+ "seed": 1,
+ "r_end": 0.01,
+ "report_every": 50,
+ "params": {
+  "nn0_power":      {"start": 1.15, "c_end": 0.1,  "min": 0.0,  "max": 2.0},
+  "sh1_power":      {"start": 0.3,  "c_end": 0.08, "min": -0.5, "max": 1.5},
+  "ph1_mult":       {"start": 55,   "c_end": 5,    "min": 0,    "max": 120},
+  "centrality_gap": {"start": 50,   "c_end": 3,    "min": 10,   "max": 100}
+ }
+}

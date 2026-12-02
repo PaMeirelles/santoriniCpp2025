@@ -1,0 +1,163 @@
+{
+ "TEMPO": {
+  "default": 25,
+  "deltas": [
+   5,
+   10
+  ]
+ },
+ "centrality_gap": {
+  "default": 50,
+  "deltas": [
+   5,
+   10
+  ]
+ },
+ "h2_gap": {
+  "default": 375,
+  "deltas": [
+   38,
+   75
+  ]
+ },
+ "sh0_mult": {
+  "default": 30.0,
+  "deltas": [
+   3,
+   6
+  ]
+ },
+ "sh0_power": {
+  "default": -0.2,
+  "deltas": [
+   0.1,
+   0.2
+  ]
+ },
+ "nh0_mult": {
+  "default": 45.0,
+  "deltas": [
+   4,
+   9
+  ]
+ },
+ "nh0_power": {
+  "default": 0.8,
+  "deltas": [
+   0.1,
+   0.2
+  ]
+ },
+ "nn0_mult": {
+  "default": 55.0,
+  "deltas": [
+   6,
+   11
+  ]
+ },
+ "nn0_power": {
+  "default": 1.15,
+  "deltas": [
+   0.1,
+   0.2
+  ]
+ },
+ "sh1_mult": {
+  "default": 50.0,
+  "deltas": [
+   5,
+   10
+  ]
+ },
+ "sh1_power": {
+  "default": 0.3,
+  "deltas": [
+   0.1,
+   0.2
+  ]
+ },
+ "nh1_mult": {
+  "default": 180.0,
+  "deltas": [
+   18,
+   36
+  ]
+ },
+ "nh1_power": {
+  "default": 0.75,
+  "deltas": [
+   0.1,
+   0.2
+  ]
+ },
+ "ph1_mult": {
+  "default": 55.0,
+  "deltas": [
+   6,
+   11
+  ]
+ },
+ "ph1_power": {
+  "default": -0.35,
+  "deltas": [
+   0.1,
+   0.2
+  ]
+ },
+ "nn1_mult": {
+  "default": 55.0,
+  "deltas": [
+   6,
+   11
+  ]
+ },
+ "nn1_power": {
+  "default": 0.05,
+  "deltas": [
+   0.1,
+   0.2
+  ]
+ },
+ "sh2_mult": {
+  "default": 210.0,
+  "deltas": [
+   21,
+   42
+  ]
+ },
+ "sh2_power": {
+  "default": 0.55,
+  "deltas": [
+   0.1,
+   0.2
+  ]
+ },
+ "nh2_mult": {
+  "default": 445.0,
+  "deltas": [
+   44,
+   89
+  ]
+ },
+ "nh2_power": {
+  "default": 1.15,
+  "deltas": [
+   0.1,
+   0.2
+  ]
+ },
+ "ph2_mult": {
+  "default": -15.0,
+  "deltas": [
+   5,
+   10
+  ]
+ },
+ "ph2_power": {
+  "default": 0.95,
+  "deltas": [
+   0.1,
+   0.2
+  ]
+ }
+}
