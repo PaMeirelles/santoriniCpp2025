@@ -4,6 +4,8 @@
 #include <array>
 #include <algorithm>
 #include <cmath> // Required for std::pow
+#include <string>
+#include <utility>
 #include "board.h"
 #include "constants.h"
 
@@ -26,7 +28,16 @@ const std::array POS_GAPS = {
     0, 1, 2, 1, 0
 };
 
-constexpr int TEMPO = 25;
+// Side-to-move bonus. Runtime value so "setoption name TEMPO value N" can change it (Cube SPSA).
+inline int TEMPO = 25;
+
+// Gambit: how a side's two worker scores combine. Per side, score = (1+lambda)*stronger +
+// (1-lambda)*weaker. lambda 0 is the plain sum (Kimura); positive makes the best worker matter
+// most, negative rewards two good workers. Separate values for the side to move and the
+// waiting side; "setoption name wc_lambda" sets both. Paladini 16.0.0 Gambit uses 0.15 for both
+// (round robin over 0-0.4, then +9 Elo [+2, +16] vs Kimura over 2400 start pairs).
+inline double WC_LAMBDA_STM = 0.15;
+inline double WC_LAMBDA_OPP = 0.15;
 
 // --- Parameters Struct (Unchanged) ---
 struct Parameters {
@@ -38,6 +49,8 @@ struct Parameters {
     double sh1_mult, sh1_power, nh1_mult, nh1_power, ph1_mult, ph1_power, nn1_mult, nn1_power; // h=1
     double sh2_mult, sh2_power, nh2_mult, nh2_power, ph2_mult, ph2_power; // h=2
 
+    int centrality_gap, h2_gap;
+
     Parameters(int centrality_gap, int h2_gap,
                // Height 0 params
                double sh0_m, double sh0_p, double nh0_m, double nh0_p, double nn0_m, double nn0_p,
@@ -47,8 +60,12 @@ struct Parameters {
                double sh2_m, double sh2_p, double nh2_m, double nh2_p, double ph2_m, double ph2_p)
         : sh0_mult(sh0_m), sh0_power(sh0_p), nh0_mult(nh0_m), nh0_power(nh0_p), nn0_mult(nn0_m), nn0_power(nn0_p),
           sh1_mult(sh1_m), sh1_power(sh1_p), nh1_mult(nh1_m), nh1_power(nh1_p), ph1_mult(ph1_m), ph1_power(ph1_p), nn1_mult(nn1_m), nn1_power(nn1_p),
-          sh2_mult(sh2_m), sh2_power(sh2_p), nh2_mult(nh2_m), nh2_power(nh2_p), ph2_mult(ph2_m), ph2_power(ph2_p) {
+          sh2_mult(sh2_m), sh2_power(sh2_p), nh2_mult(nh2_m), nh2_power(nh2_p), ph2_mult(ph2_m), ph2_power(ph2_p),
+          centrality_gap(centrality_gap), h2_gap(h2_gap) {
+        rebuild_scores();
+    }
 
+    void rebuild_scores() {
         posScore.resize(25);
         for (int i = 0; i < 25; ++i) {
             posScore[i] = centrality_gap * POS_GAPS[i];
@@ -57,8 +74,10 @@ struct Parameters {
     }
 };
 
-// --- Global Parameters Instance (UPDATED to match evaluation.py) ---
-const Parameters PARAMS(
+// --- Global Parameters Instance ---
+// Not const: "setoption" (set_eval_param below) changes it at runtime for SPSA tuning. With no
+// setoption the values are Kimura 15.0.1's; with wc_lambda 0 every search is the same as Kimura.
+inline Parameters PARAMS(
     /*centrality_gap=*/50,      //
     /*h2_gap=*/375,            //
     // Height 0
@@ -96,11 +115,14 @@ inline SupportTable make_support_table(double multiplier, double exponent) {
     return table;
 }
 
-const struct {
+struct SupportTables {
     SupportTable same_height_0, next_height_0, two_above_0;
     SupportTable same_height_1, next_height_1, below_1, two_above_1;
     SupportTable same_height_2, next_height_2, below_2;
-} DEFAULT_SUPPORT = {
+};
+
+inline SupportTables make_support_tables(const Parameters& PARAMS) {
+    return {
     make_support_table(PARAMS.sh0_mult, PARAMS.sh0_power),
     make_support_table(PARAMS.nh0_mult, PARAMS.nh0_power),
     make_support_table(PARAMS.nn0_mult, PARAMS.nn0_power),
@@ -111,7 +133,70 @@ const struct {
     make_support_table(PARAMS.sh2_mult, PARAMS.sh2_power),
     make_support_table(PARAMS.nh2_mult, PARAMS.nh2_power),
     make_support_table(PARAMS.ph2_mult, PARAMS.ph2_power),
-};
+    };
+}
+
+// Tables for PARAMS; set_eval_param rebuilds them.
+inline SupportTables DEFAULT_SUPPORT = make_support_tables(PARAMS);
+
+// Eval parameter names accepted by "setoption name <NAME> value <V>".
+inline const std::array<std::pair<const char*, double Parameters::*>, 20> EVAL_DOUBLE_PARAMS = {{
+    {"sh0_mult", &Parameters::sh0_mult}, {"sh0_power", &Parameters::sh0_power},
+    {"nh0_mult", &Parameters::nh0_mult}, {"nh0_power", &Parameters::nh0_power},
+    {"nn0_mult", &Parameters::nn0_mult}, {"nn0_power", &Parameters::nn0_power},
+    {"sh1_mult", &Parameters::sh1_mult}, {"sh1_power", &Parameters::sh1_power},
+    {"nh1_mult", &Parameters::nh1_mult}, {"nh1_power", &Parameters::nh1_power},
+    {"ph1_mult", &Parameters::ph1_mult}, {"ph1_power", &Parameters::ph1_power},
+    {"nn1_mult", &Parameters::nn1_mult}, {"nn1_power", &Parameters::nn1_power},
+    {"sh2_mult", &Parameters::sh2_mult}, {"sh2_power", &Parameters::sh2_power},
+    {"nh2_mult", &Parameters::nh2_mult}, {"nh2_power", &Parameters::nh2_power},
+    {"ph2_mult", &Parameters::ph2_mult}, {"ph2_power", &Parameters::ph2_power},
+}};
+
+// Sets one eval parameter of PARAMS (or TEMPO) and rebuilds the derived tables. Integer
+// parameters (TEMPO, centrality_gap, h2_gap) are rounded. Returns false for an unknown name.
+inline bool set_eval_param(const std::string& name, double value) {
+    const int rounded = static_cast<int>(std::lround(value));
+    if (name == "TEMPO") {
+        TEMPO = rounded;
+        return true;
+    }
+    if (name == "wc_lambda_stm" || name == "wc_lambda") WC_LAMBDA_STM = value;
+    if (name == "wc_lambda_opp" || name == "wc_lambda") WC_LAMBDA_OPP = value;
+    if (name.rfind("wc_lambda", 0) == 0) return name == "wc_lambda" || name == "wc_lambda_stm" || name == "wc_lambda_opp";
+    if (name == "centrality_gap") {
+        PARAMS.centrality_gap = rounded;
+    } else if (name == "h2_gap") {
+        PARAMS.h2_gap = rounded;
+    } else {
+        bool found = false;
+        for (const auto& [param_name, member] : EVAL_DOUBLE_PARAMS) {
+            if (name == param_name) {
+                PARAMS.*member = value;
+                found = true;
+                break;
+            }
+        }
+        if (!found) return false;
+    }
+    PARAMS.rebuild_scores();
+    DEFAULT_SUPPORT = make_support_tables(PARAMS);
+    return true;
+}
+
+// "name value" lines for every eval parameter, for "evalparams".
+inline std::string describe_eval_params() {
+    const char newline = '\n';
+    std::string out = "TEMPO " + std::to_string(TEMPO) + newline;
+    out += "wc_lambda_stm " + std::to_string(WC_LAMBDA_STM) + newline;
+    out += "wc_lambda_opp " + std::to_string(WC_LAMBDA_OPP) + newline;
+    out += "centrality_gap " + std::to_string(PARAMS.centrality_gap) + newline;
+    out += "h2_gap " + std::to_string(PARAMS.h2_gap) + newline;
+    for (const auto& [param_name, member] : EVAL_DOUBLE_PARAMS) {
+        out += std::string(param_name) + " " + std::to_string(PARAMS.*member) + newline;
+    }
+    return out;
+}
 
 // Custom parameter sets keep the live calculation so callers can change their weights.
 template <bool UseDefaultTable>
@@ -168,8 +253,15 @@ inline int score_position_impl(const Board& b, const Parameters& params) {
         return p_score + h_score + static_cast<int>(support);
     };
 
-    const int p1_score = score_worker(0) + score_worker(1);
-    const int p2_score = score_worker(2) + score_worker(3);
+    // Gray (workers 0, 1) is to move when turn == 1.
+    const auto combine = [](int a, int b, double lambda) -> int {
+        if (lambda == 0.0) return a + b;
+        const int strong = std::max(a, b), weak = std::min(a, b);
+        return static_cast<int>(std::lround((1.0 + lambda) * strong + (1.0 - lambda) * weak));
+    };
+    const bool gray_to_move = b.get_turn() == 1;
+    const int p1_score = combine(score_worker(0), score_worker(1), gray_to_move ? WC_LAMBDA_STM : WC_LAMBDA_OPP);
+    const int p2_score = combine(score_worker(2), score_worker(3), gray_to_move ? WC_LAMBDA_OPP : WC_LAMBDA_STM);
 
     // The side to move gets the tempo bonus (score is from Gray's view). Blitz 11.0.2 gave
     // +50 to Gray only; a symmetric 25 keeps the same average bonus without the parity flip.

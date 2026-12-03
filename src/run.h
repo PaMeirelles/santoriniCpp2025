@@ -120,6 +120,20 @@ public:
                     std::cout << "bestmove " << result.best_move->to_text(*board) << std::endl;
                 }
 
+            } else if (command == "setoption") {
+                // UCI form, as the mediator sends it: setoption name <NAME> value <V>.
+                // Eval parameters only (Cube SPSA); unknown names are reported on stderr.
+                std::string word, name, value_text;
+                ss >> word >> name >> word >> value_text;
+                try {
+                    if (!set_eval_param(name, std::stod(value_text))) {
+                        std::cerr << "Unknown option: " << name << std::endl;
+                    }
+                } catch (const std::exception&) {
+                    std::cerr << "Bad setoption value for " << name << ": " << value_text << std::endl;
+                }
+            } else if (command == "evalparams") {
+                std::cout << describe_eval_params() << "evalparams done" << std::endl;
             } else if (command == "quit") {
                 break;
             } else if (!command.empty()) {
