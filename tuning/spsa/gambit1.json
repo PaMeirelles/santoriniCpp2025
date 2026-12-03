@@ -1,0 +1,14 @@
+{
+ "engine": "build/gambit.exe",
+ "positions": "glub61-balanced24x100-2blocks",
+ "old_gods": "convert",
+ "node_budget": {"table": "blitz11-60s.json", "percentile": "p50", "scale": 1.0, "floor": 50000},
+ "iterations": 2000,
+ "alpha": 0.602, "gamma": 0.101, "A_ratio": 0.1,
+ "seed": 5,
+ "r_end": 0.01,
+ "report_every": 50,
+ "params": {
+  "wc_lambda": {"start": 0.0, "c_end": 0.04, "min": -0.6, "max": 0.6}
+ }
+}

@@ -31,6 +31,14 @@ const std::array POS_GAPS = {
 // Side-to-move bonus. Runtime value so "setoption name TEMPO value N" can change it (Cube SPSA).
 inline int TEMPO = 25;
 
+// Gambit: how a side's two worker scores combine. Per side, score = (1+lambda)*stronger +
+// (1-lambda)*weaker. lambda 0 is the plain sum (Kimura); positive makes the best worker matter
+// most, negative rewards two good workers. Separate values for the side to move and the
+// waiting side; "setoption name wc_lambda" sets both. Paladini 16.0.0 Gambit uses 0.15 for both
+// (round robin over 0-0.4, then +9 Elo [+2, +16] vs Kimura over 2400 start pairs).
+inline double WC_LAMBDA_STM = 0.15;
+inline double WC_LAMBDA_OPP = 0.15;
+
 // --- Parameters Struct (Unchanged) ---
 struct Parameters {
     std::vector<int> posScore;
@@ -68,7 +76,7 @@ struct Parameters {
 
 // --- Global Parameters Instance ---
 // Not const: "setoption" (set_eval_param below) changes it at runtime for SPSA tuning. With no
-// setoption the values, and so every search, are the same as Kimura 15.0.1.
+// setoption the values are Kimura 15.0.1's; with wc_lambda 0 every search is the same as Kimura.
 inline Parameters PARAMS(
     /*centrality_gap=*/50,      //
     /*h2_gap=*/375,            //
@@ -153,6 +161,9 @@ inline bool set_eval_param(const std::string& name, double value) {
         TEMPO = rounded;
         return true;
     }
+    if (name == "wc_lambda_stm" || name == "wc_lambda") WC_LAMBDA_STM = value;
+    if (name == "wc_lambda_opp" || name == "wc_lambda") WC_LAMBDA_OPP = value;
+    if (name.rfind("wc_lambda", 0) == 0) return name == "wc_lambda" || name == "wc_lambda_stm" || name == "wc_lambda_opp";
     if (name == "centrality_gap") {
         PARAMS.centrality_gap = rounded;
     } else if (name == "h2_gap") {
@@ -177,6 +188,8 @@ inline bool set_eval_param(const std::string& name, double value) {
 inline std::string describe_eval_params() {
     const char newline = '\n';
     std::string out = "TEMPO " + std::to_string(TEMPO) + newline;
+    out += "wc_lambda_stm " + std::to_string(WC_LAMBDA_STM) + newline;
+    out += "wc_lambda_opp " + std::to_string(WC_LAMBDA_OPP) + newline;
     out += "centrality_gap " + std::to_string(PARAMS.centrality_gap) + newline;
     out += "h2_gap " + std::to_string(PARAMS.h2_gap) + newline;
     for (const auto& [param_name, member] : EVAL_DOUBLE_PARAMS) {
@@ -240,8 +253,15 @@ inline int score_position_impl(const Board& b, const Parameters& params) {
         return p_score + h_score + static_cast<int>(support);
     };
 
-    const int p1_score = score_worker(0) + score_worker(1);
-    const int p2_score = score_worker(2) + score_worker(3);
+    // Gray (workers 0, 1) is to move when turn == 1.
+    const auto combine = [](int a, int b, double lambda) -> int {
+        if (lambda == 0.0) return a + b;
+        const int strong = std::max(a, b), weak = std::min(a, b);
+        return static_cast<int>(std::lround((1.0 + lambda) * strong + (1.0 - lambda) * weak));
+    };
+    const bool gray_to_move = b.get_turn() == 1;
+    const int p1_score = combine(score_worker(0), score_worker(1), gray_to_move ? WC_LAMBDA_STM : WC_LAMBDA_OPP);
+    const int p2_score = combine(score_worker(2), score_worker(3), gray_to_move ? WC_LAMBDA_OPP : WC_LAMBDA_STM);
 
     // The side to move gets the tempo bonus (score is from Gray's view). Blitz 11.0.2 gave
     // +50 to Gray only; a symmetric 25 keeps the same average bonus without the parity flip.
