@@ -39,6 +39,16 @@ inline int TEMPO = 25;
 inline double WC_LAMBDA_STM = 0.15;
 inline double WC_LAMBDA_OPP = 0.15;
 
+// Fury: Pan-only term for the squares a Pan worker can win on by dropping: empty, non-dome
+// neighbours at least two levels below it (for a worker on h2, the adjacent ground squares).
+// Adds pan_drop_mult * count^pan_drop_power to a Pan worker's score. mult 0 = Gambit 16.0.0.
+inline double PAN_DROP_MULT = 0.0;
+inline double PAN_DROP_POWER = 1.0;
+inline std::array<double, 9> PAN_DROP_TABLE{};
+inline void rebuild_pan_drop_table() {
+    for (int c = 0; c < 9; ++c) PAN_DROP_TABLE[c] = power_score(c, PAN_DROP_MULT, PAN_DROP_POWER);
+}
+
 // --- Parameters Struct (Unchanged) ---
 struct Parameters {
     std::vector<int> posScore;
@@ -164,6 +174,11 @@ inline bool set_eval_param(const std::string& name, double value) {
     if (name == "wc_lambda_stm" || name == "wc_lambda") WC_LAMBDA_STM = value;
     if (name == "wc_lambda_opp" || name == "wc_lambda") WC_LAMBDA_OPP = value;
     if (name.rfind("wc_lambda", 0) == 0) return name == "wc_lambda" || name == "wc_lambda_stm" || name == "wc_lambda_opp";
+    if (name == "pan_drop_mult" || name == "pan_drop_power") {
+        (name == "pan_drop_mult" ? PAN_DROP_MULT : PAN_DROP_POWER) = value;
+        rebuild_pan_drop_table();
+        return true;
+    }
     if (name == "centrality_gap") {
         PARAMS.centrality_gap = rounded;
     } else if (name == "h2_gap") {
@@ -190,6 +205,8 @@ inline std::string describe_eval_params() {
     std::string out = "TEMPO " + std::to_string(TEMPO) + newline;
     out += "wc_lambda_stm " + std::to_string(WC_LAMBDA_STM) + newline;
     out += "wc_lambda_opp " + std::to_string(WC_LAMBDA_OPP) + newline;
+    out += "pan_drop_mult " + std::to_string(PAN_DROP_MULT) + newline;
+    out += "pan_drop_power " + std::to_string(PAN_DROP_POWER) + newline;
     out += "centrality_gap " + std::to_string(PARAMS.centrality_gap) + newline;
     out += "h2_gap " + std::to_string(PARAMS.h2_gap) + newline;
     for (const auto& [param_name, member] : EVAL_DOUBLE_PARAMS) {
@@ -215,7 +232,7 @@ inline int score_position_impl(const Board& b, const Parameters& params) {
         const int p_score = params.posScore[square];
         const int h_score = params.heightScore[height];
 
-        int same_h = 0, next_h = 0, next_next_h = 0, prev_h = 0;
+        int same_h = 0, next_h = 0, next_next_h = 0, prev_h = 0, drop_h = 0;
 
         // A worker is trapped when every neighbour is a dome or at least two levels above it.
         // Blocks never get lower, so neither kind of square can become reachable again.
@@ -229,6 +246,7 @@ inline int score_position_impl(const Board& b, const Parameters& params) {
             else if (h == height + 1) next_h++;
             else if (h == height - 1) prev_h++;
             else if (h == height + 2) next_next_h++;
+            if (h <= height - 2) drop_h++;
         }
 
         if (!has_reachable_neighbor) return 0;
@@ -248,6 +266,11 @@ inline int score_position_impl(const Board& b, const Parameters& params) {
             support += support_value(same_h, DEFAULT_SUPPORT.same_height_2, params.sh2_mult, params.sh2_power);
             support += support_value(next_h, DEFAULT_SUPPORT.next_height_2, params.nh2_mult, params.nh2_power);
             support += support_value(prev_h, DEFAULT_SUPPORT.below_2, params.ph2_mult, params.ph2_power);
+        }
+
+        if (PAN_DROP_MULT != 0.0 && drop_h > 0 &&
+            b.get_gods()[worker_idx < 2 ? 0 : 1] == Constants::God::PAN) {
+            support += PAN_DROP_TABLE[drop_h];
         }
 
         return p_score + h_score + static_cast<int>(support);
