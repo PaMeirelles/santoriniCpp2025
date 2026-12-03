@@ -42,12 +42,16 @@ inline double WC_LAMBDA_OPP = 0.15;
 // Fury: Pan-only term for the squares a Pan worker can win on by dropping: empty, non-dome
 // neighbours at least two levels below it (for a worker on h2, the adjacent ground squares).
 // Adds pan_drop_mult * count^pan_drop_power to a Pan worker's score. mult 0 = Gambit 16.0.0.
-inline double PAN_DROP_MULT = 0.0;
-inline double PAN_DROP_POWER = 1.0;
-inline std::array<double, 9> PAN_DROP_TABLE{};
-inline void rebuild_pan_drop_table() {
-    for (int c = 0; c < 9; ++c) PAN_DROP_TABLE[c] = power_score(c, PAN_DROP_MULT, PAN_DROP_POWER);
+// Fury default 200 / 1.15 (round robin 0/100/150/200 on Pan starts: +113 Elo [+68, +158] vs Gambit in Pan games).
+inline double PAN_DROP_MULT = 200.0;
+inline double PAN_DROP_POWER = 1.15;
+inline std::array<double, 9> make_pan_drop_table() {
+    std::array<double, 9> t{};
+    for (int c = 0; c < 9; ++c) t[c] = power_score(c, PAN_DROP_MULT, PAN_DROP_POWER);
+    return t;
 }
+inline std::array<double, 9> PAN_DROP_TABLE = make_pan_drop_table();
+inline void rebuild_pan_drop_table() { PAN_DROP_TABLE = make_pan_drop_table(); }
 
 // --- Parameters Struct (Unchanged) ---
 struct Parameters {
