@@ -1,0 +1,17 @@
+{
+ "m0": {
+  "pan_drop_mult": 0
+ },
+ "m100p1.15": {
+  "pan_drop_mult": 100,
+  "pan_drop_power": 1.15
+ },
+ "m200p1.15": {
+  "pan_drop_mult": 200,
+  "pan_drop_power": 1.15
+ },
+ "m300p1.15": {
+  "pan_drop_mult": 300,
+  "pan_drop_power": 1.15
+ }
+}
