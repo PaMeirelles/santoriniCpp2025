@@ -1,0 +1,16 @@
+{
+ "engine": "build/fury.exe",
+ "positions": "glub61-balanced24x100-2blocks-vanillaAH",
+ "old_gods": "convert",
+ "only_gods": ["8"],
+ "node_budget": {"table": "blitz11-60s.json", "percentile": "p50", "scale": 1.0, "floor": 50000},
+ "iterations": 2000,
+ "alpha": 0.602, "gamma": 0.101, "A_ratio": 0.1,
+ "seed": 11,
+ "r_end": 0.01,
+ "report_every": 25,
+ "params": {
+  "pan_drop_mult": {"start": 100, "c_end": 40, "min": -100, "max": 500},
+  "pan_drop_power": {"start": 1.0, "c_end": 0.3, "min": 0.2, "max": 3.0}
+ }
+}
