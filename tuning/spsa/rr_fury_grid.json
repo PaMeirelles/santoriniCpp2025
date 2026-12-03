@@ -1,0 +1,41 @@
+{
+ "m0": {
+  "pan_drop_mult": 0
+ },
+ "m100p1": {
+  "pan_drop_mult": 100,
+  "pan_drop_power": 1
+ },
+ "m100p1.5": {
+  "pan_drop_mult": 100,
+  "pan_drop_power": 1.5
+ },
+ "m100p2": {
+  "pan_drop_mult": 100,
+  "pan_drop_power": 2
+ },
+ "m200p1": {
+  "pan_drop_mult": 200,
+  "pan_drop_power": 1
+ },
+ "m200p1.5": {
+  "pan_drop_mult": 200,
+  "pan_drop_power": 1.5
+ },
+ "m200p2": {
+  "pan_drop_mult": 200,
+  "pan_drop_power": 2
+ },
+ "m300p1": {
+  "pan_drop_mult": 300,
+  "pan_drop_power": 1
+ },
+ "m300p1.5": {
+  "pan_drop_mult": 300,
+  "pan_drop_power": 1.5
+ },
+ "m300p2": {
+  "pan_drop_mult": 300,
+  "pan_drop_power": 2
+ }
+}
