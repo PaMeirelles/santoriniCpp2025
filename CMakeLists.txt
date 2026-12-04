@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(Paladini_16.0.0_Gambit)
+project(Paladini_17.0.0_Fury)
 
 set(CMAKE_CXX_STANDARD 20)
 
@@ -23,12 +23,13 @@ function(add_dusk_build target multiplier_tenths)
     target_compile_definitions(${target} PRIVATE DUSK_NEXT_DEPTH_TENTHS=${multiplier_tenths})
 endfunction()
 
-add_dusk_build(Paladini_16.0.0_Gambit 15)
+add_dusk_build(Paladini_17.0.0_Fury 15)
 # Kimura: Solar without null-move pruning (search.h NULL_MODE 1). 15.0.1 adds the new Apollo
 # (no swapping up) and Hermes (both workers walk) next to Old Apollo and Old Hermes. NULL_MODE 2/3 and
 # NULL_R_BY_DEPTH are the 15.1.0-15.3.0 study builds, kept for reproduction.
 # Gambit 16.0.0: per side the stronger worker counts (1+lambda) and the weaker (1-lambda), lambda 0.15.
-target_compile_definitions(Paladini_16.0.0_Gambit PRIVATE NULL_MODE=1)
+# Fury 17.0.0: a Pan worker scores 200 * n^1.15 for its n drop squares (empty neighbours >= 2 levels below).
+target_compile_definitions(Paladini_17.0.0_Fury PRIVATE NULL_MODE=1)
 
 # ############################################################################
 # # TESTING
