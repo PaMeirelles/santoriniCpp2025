@@ -78,16 +78,18 @@ def report(runs: list[Path], values: list[float], only: set[str] | None = None) 
     for i, v in enumerate(values):
         games = sum(w[i][j] + w[j][i] for j in range(n) if j != i)
         pts = sum(w[i][j] for j in range(n) if j != i)
-        print(f"{v:>6}: {elo[i]:+6.1f} Elo  ({pts:.1f}/{games:.0f} pair points)")
+        print(f"{v:>10}: {elo[i]:+6.1f} Elo  ({pts:.1f}/{games:.0f} pair points)")
     print("head to head (row's pair points vs column):")
     for i, v in enumerate(values):
-        print(f"{v:>6}: " + "  ".join(f"{w[i][j]:5.1f}/{w[i][j] + w[j][i]:<3.0f}" if j != i else "     -    " for j in range(n)))
+        print(f"{v:>10}: " + "  ".join(f"{w[i][j]:5.1f}/{w[i][j] + w[j][i]:<3.0f}" if j != i else "     -    " for j in range(n)))
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--param", required=True)
-    ap.add_argument("--values", type=float, nargs="+", required=True)
+    ap.add_argument("--param", help="one parameter, with --values")
+    ap.add_argument("--values", type=float, nargs="+")
+    ap.add_argument("--settings", help='JSON {"name": {"param": value, ...}, ...}: several parameters per '
+                    'setting (Fury grid); names replace values in pairs.jsonl and the report')
     ap.add_argument("--config", default=str(Path(__file__).resolve().parent / "gambit1.json"),
                     help="SPSA config to take engine, positions and budget from")
     ap.add_argument("--per-matchup", type=int, default=2, help="starts per god matchup")
@@ -103,6 +105,13 @@ def main() -> None:
     ap.add_argument("--only-set", help="with --report: count only starts in this position set")
     args = ap.parse_args()
     run = Path(args.run)
+    if args.settings:
+        grid = json.loads(Path(args.settings).read_text(encoding="utf-8"))
+        args.values = list(grid)
+        params_of = lambda v: dict(grid[v])
+        args.param = "settings:" + Path(args.settings).name
+    else:
+        params_of = lambda v: {args.param: v}
     if args.report is not None:
         only = None
         if args.only_set:
@@ -156,12 +165,14 @@ def main() -> None:
           f"{len(done)} pairs done, {len(todo)} to play, engine {engine}", flush=True)
 
     def label(params: dict) -> str:
+        if args.settings:
+            return f"{args.label}_" + next(v for v in args.values if params_of(v) == params)
         return f"{args.label}_{args.param}={params[args.param]:g}"
 
     def job(k: int):
         a, b = pairings[(k - 1) % len(pairings)]
         start = starts[(k - 1) // len(pairings)]
-        return (k, a, b, start) + play_pair_games(engine, start, {args.param: a}, {args.param: b}, budget)
+        return (k, a, b, start) + play_pair_games(engine, start, params_of(a), params_of(b), budget)
 
     with log.open("a", encoding="utf-8") as sink, games_log.open("a", encoding="utf-8") as gsink, \
             cf.ThreadPoolExecutor(args.workers) as pool:

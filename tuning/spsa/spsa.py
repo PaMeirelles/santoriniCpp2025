@@ -16,7 +16,9 @@ Run with the mediator's venv (it imports the mediator's referee and node budgets
     C:/Users/rafae/PycharmProjects/santoriniMediator/.venv/Scripts/python.exe tuning/spsa/spsa.py
         --config tuning/spsa/poc5.json --run tuning/spsa/runs/poc5 --workers 12
 
-Every finished pair is appended to <run>/pairs.jsonl. Running the same command again resumes
+Every finished pair is appended to <run>/pairs.jsonl, and its two games to <run>/games.jsonl in
+nodematch's format (Epic): players labelled <label>_SPSA+ / <label>_SPSA- with the exact setoption
+values in "engine_params", for a later "play.run nodematch --import-jsonl". Running the same command again resumes
 from that file (theta and k are rebuilt from it; pairs in flight when it stopped are replayed).
 """
 from __future__ import annotations
@@ -29,6 +31,7 @@ import random
 import sys
 import threading
 import time
+from datetime import datetime
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -82,25 +85,33 @@ def load_starts(cfg: dict, seed: int) -> list[str]:
             # Old Apollo (0) / Old Hermes (6) starts become the current Apollo (A) / Hermes (H).
             gods = gods.replace("0", "A").replace("6", "H")
             pos = pos[:51] + gods + pos[53:]
+        only = cfg.get("only_gods")   # Fury: keep starts where one of these gods plays
+        if only and not any(g in only for g in pos[51:53]):
+            continue
         starts.append(pos)
     random.Random(seed).shuffle(starts)
     return starts
 
 
-def play_pair(engine: str, start: str, plus: dict, minus: dict, budget) -> list[int]:
-    """Two games on one start; returns theta+'s score in each (1 win, 0 loss)."""
+def play_pair(engine: str, start: str, plus: dict, minus: dict, budget) -> tuple[list[int], list[dict]]:
+    """Two games on one start; returns theta+'s score in each (1 win, 0 loss) and the games."""
     from client.controller import Controller
-    scores = []
+    from game.board import Board
+    gods = Board(start).gods
+    scores, games = [], []
     for plus_is_gray in (True, False):
         g, b = (plus, minus) if plus_is_gray else (minus, plus)
         ctrl = Controller(start, None, None, engine, engine, headless=True,
                           gray_engine_params=g, blue_engine_params=b, node_budget=budget)
-        result, _ = ctrl.run_game()
+        result, moves = ctrl.run_game()
         if result is None or abs(result) == 3:
             raise RuntimeError(f"engine failure (result {result})")
         gray_won = result > 0
         scores.append(1 if gray_won == plus_is_gray else 0)
-    return scores
+        games.append({"plus_is_gray": plus_is_gray, "gray_params": g, "blue_params": b,
+                      "gods": [gods[0].value, gods[1].value], "result": result,
+                      "moves": [m.move_to_text() for m in moves]})
+    return scores, games
 
 
 def main() -> None:
@@ -109,11 +120,12 @@ def main() -> None:
     ap.add_argument("--run", required=True, help="run directory (pairs.jsonl, config copy)")
     ap.add_argument("--workers", type=int, default=12, help="pairs in flight at once")
     ap.add_argument("--mediator", default=str(DEFAULT_MEDIATOR))
+    ap.add_argument("--label", default="Epic", help="player label prefix in games.jsonl")
     ap.add_argument("--stop-after", type=int, help="stop after this many pairs in this session")
     args = ap.parse_args()
 
     sys.path.insert(0, args.mediator)
-    from play.node_match import NodeBudget
+    from play.node_match import NodeBudget, sha256
 
     cfg_path = Path(args.config)
     cfg = load_config(cfg_path)
@@ -127,6 +139,9 @@ def main() -> None:
     budget = NodeBudget(json.loads(table_path.read_text()), nb.get("percentile", "p50"),
                         float(nb.get("scale", 1.0)), int(nb.get("floor", 50_000)))
     starts = load_starts(cfg, seed)
+    exe_sha = sha256(engine)
+    budget_settings = {"table": nb.get("table", "blitz11-60s.json"), "percentile": nb.get("percentile", "p50"),
+                       "scale": float(nb.get("scale", 1.0)), "floor": int(nb.get("floor", 50_000))}
 
     run = Path(args.run)
     run.mkdir(parents=True, exist_ok=True)
@@ -169,6 +184,7 @@ def main() -> None:
     t0 = time.monotonic()
     played = failed = 0
     sink = log_path.open("a", encoding="utf-8")
+    gsink = (run / "games.jsonl").open("a", encoding="utf-8")
     try:
         with cf.ThreadPoolExecutor(max_workers=args.workers) as pool:
             inflight = {}
@@ -192,11 +208,24 @@ def main() -> None:
                         meta = inflight.pop(fut)
                         k = meta["k"]
                         try:
-                            scores = fut.result()
+                            scores, games = fut.result()
                         except Exception as e:
                             failed += 1
                             print(f"FAIL k={k} {meta['start']}: {type(e).__name__}: {e}", flush=True)
                             continue
+                        stamp = datetime.now().isoformat(timespec="seconds")
+                        for gm in games:   # games first: a pair in pairs.jsonl always has its games saved
+                            plus_lbl, minus_lbl = f"{args.label}_SPSA+", f"{args.label}_SPSA-"
+                            gsink.write(json.dumps({
+                                "position": meta["start"],
+                                "gray": plus_lbl if gm["plus_is_gray"] else minus_lbl,
+                                "blue": minus_lbl if gm["plus_is_gray"] else plus_lbl,
+                                "gods": gm["gods"], "result": gm["result"], "plies": len(gm["moves"]),
+                                "moves": gm["moves"], "sha256": {"gray": exe_sha, "blue": exe_sha},
+                                "node_budget": budget_settings, "workers": args.workers, "played_at": stamp,
+                                "engine_params": {"gray": gm["gray_params"], "blue": gm["blue_params"]},
+                                "pair_k": k}) + "\n")
+                        gsink.flush()
                         result = sum(scores) - (2 - sum(scores))   # theta+ wins minus theta- wins
                         with lock:
                             ck, rk = sched.c_k(k), sched.r_k(k)
@@ -220,6 +249,7 @@ def main() -> None:
                 raise SystemExit("Stopped; run the same command to resume.")
     finally:
         sink.close()
+        gsink.close()
     print(f"Done: {played} pairs this session ({failed} failed). theta = {json.dumps(theta)}")
 
 
