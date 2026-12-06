@@ -1,0 +1,27 @@
+positions 96846 (games 2683), scale 254, base loss 0.51493
+live: up 1104 (1.14%), level 1629 (1.68%), both 193
+loss change x1000 vs (1,1) per position of the subset, +- game-clustered SE
+up 1.00 level 0.75: up-live   +1.83 +- 5.33   level-live  -26.69 +- 8.51   all -0.4489 +- 0.1432
+up 1.00 level 0.50: up-live   +7.57 +- 9.76   level-live  -37.44 +- 15.83   all -0.6298 +- 0.2663
+up 1.00 level 0.25: up-live  +16.28 +- 13.81   level-live  -35.70 +- 22.61   all -0.6005 +- 0.3803
+up 1.00 level 0.00: up-live  +27.69 +- 17.84   level-live  -23.66 +- 29.19   all -0.3980 +- 0.4910
+up 0.75 level 1.00: up-live  -13.85 +- 9.80   level-live   +3.20 +- 5.25   all -0.1579 +- 0.1117
+up 0.75 level 0.75: up-live  -16.28 +- 6.16   level-live  -26.38 +- 7.29   all -0.6554 +- 0.1397
+up 0.75 level 0.50: up-live  -14.26 +- 7.60   level-live  -39.65 +- 14.40   all -0.8786 +- 0.2509
+up 0.75 level 0.25: up-live   -8.78 +- 10.95   level-live  -40.10 +- 21.27   all -0.8862 +- 0.3633
+up 0.75 level 0.00: up-live   -0.20 +- 14.62   level-live  -29.98 +- 27.90   all -0.7159 +- 0.4731
+up 0.50 level 1.00: up-live  -16.30 +- 20.33   level-live   +8.88 +- 11.43   all -0.1858 +- 0.2318
+up 0.50 level 0.75: up-live  -22.67 +- 14.27   level-live  -23.37 +- 8.77   all -0.7282 +- 0.1956
+up 0.50 level 0.50: up-live  -24.37 +- 11.72   level-live  -39.16 +- 13.70   all -0.9938 +- 0.2632
+up 0.50 level 0.25: up-live  -22.24 +- 12.22   level-live  -41.88 +- 20.23   all -1.0396 +- 0.3626
+up 0.50 level 0.00: up-live  -16.69 +- 14.43   level-live  -33.82 +- 26.82   all -0.9039 +- 0.4677
+up 0.25 level 1.00: up-live  -10.18 +- 31.44   level-live  +16.24 +- 18.25   all -0.1161 +- 0.3584
+up 0.25 level 0.75: up-live  -19.98 +- 23.70   level-live  -18.33 +- 12.97   all -0.6976 +- 0.2855
+up 0.25 level 0.50: up-live  -25.13 +- 18.87   level-live  -36.46 +- 14.48   all -1.0025 +- 0.3047
+up 0.25 level 0.25: up-live  -26.33 +- 16.81   level-live  -41.43 +- 19.75   all -1.0862 +- 0.3786
+up 0.25 level 0.00: up-live  -23.92 +- 16.95   level-live  -35.49 +- 25.99   all -0.9863 +- 0.4729
+up 0.00 level 1.00: up-live   +2.93 +- 43.05   level-live  +24.89 +- 25.48   all +0.0333 +- 0.4908
+up 0.00 level 0.75: up-live   -9.85 +- 33.98   level-live  -11.69 +- 18.64   all -0.5820 +- 0.3939
+up 0.00 level 0.50: up-live  -18.13 +- 27.50   level-live  -31.95 +- 17.14   all -0.9227 +- 0.3735
+up 0.00 level 0.25: up-live  -22.47 +- 23.51   level-live  -39.05 +- 20.29   all -1.0422 +- 0.4152
+up 0.00 level 0.00: up-live  -23.21 +- 21.72   level-live  -35.25 +- 25.64   all -0.9782 +- 0.4912

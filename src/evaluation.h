@@ -69,6 +69,7 @@ inline void rebuild_pan_drop_table() { PAN_DROP_TABLE = make_pan_drop_table(); }
 // level up (it steps away and builds there, leaving h+2), semi_trap_factor_level when some
 // blocking enemy stands level or below. A Hephaestus enemy on the same level counts as one up
 // below height 2 (his second build on the vacated square makes it h+2; it cannot be a dome).
+// An Atlas enemy counts as one up at any height (he domes the square he leaves).
 // "semi_trap_factor" sets both.
 inline double SEMI_TRAP_FACTOR_UP = 1.0;
 inline double SEMI_TRAP_FACTOR_LEVEL = 1.0;
@@ -333,7 +334,9 @@ inline int score_position_impl(const Board& b, const Parameters& params) {
         // Crimson: reachable neighbours that are empty or hold a friendly worker (not a wall),
         // and those holding an enemy worker.
         int open_reach = 0, enemy_reach = 0, enemy_up = 0;
-        const bool enemy_heph = b.get_gods()[worker_idx < 2 ? 1 : 0] == Constants::God::HEPHAESTUS;
+        const auto enemy_god = b.get_gods()[worker_idx < 2 ? 1 : 0];
+        const bool enemy_heph = enemy_god == Constants::God::HEPHAESTUS;
+        const bool enemy_atlas = enemy_god == Constants::God::ATLAS;
         const bool enemy_side = worker_idx >= 2;
         const auto own_god = b.get_gods()[worker_idx < 2 ? 0 : 1];
         // Whether an enemy worker on reachable square n blocks this worker: old Apollo always
@@ -356,7 +359,7 @@ inline int score_position_impl(const Board& b, const Parameters& params) {
                 has_reachable_neighbor = true;
                 if (occupant != -1 && ((occupant >= 2) != enemy_side) && enemy_blocks(n, h)) {
                     enemy_reach++;
-                    if (h == height + 1 || (enemy_heph && h == height && h <= 1)) enemy_up++;
+                    if (h == height + 1 || enemy_atlas || (enemy_heph && h == height && h <= 1)) enemy_up++;
                 }
                 else open_reach++;
             }
