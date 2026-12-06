@@ -1,5 +1,5 @@
 {
- "engine": "build/Paladini_18.1.0_Laber.exe",
+ "engine": "build/Paladini_18.0.1_Laber.exe",
  "positions": "bis8-apollo-balanced24-quick",
  "old_gods": "convert",
  "only_gods": [

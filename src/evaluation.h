@@ -351,12 +351,10 @@ inline int score_position_impl(const Board& b, const Parameters& params) {
     const bool gray_to_move = b.get_turn() == 1;
     std::array<int, 4> scores{score_worker(0), score_worker(1), score_worker(2), score_worker(3)};
     const int moving = gray_to_move ? 0 : 1;
-    // Laber 18.1.0: no swap credit in Apollo mirrors (18.0.x credited the side to move).
-    const bool apollo_moving = has_apollo_swap(b.get_gods()[moving]);
-    const bool apollo_waiting = has_apollo_swap(b.get_gods()[1 - moving]);
-    if (apollo_moving && !apollo_waiting) {
+    // With Apollo on both sides, only credit the player who gets the first chance to swap.
+    if (has_apollo_swap(b.get_gods()[moving])) {
         credit_apollo_swap(b, moving, pan_bonus, scores);
-    } else if (apollo_waiting && !apollo_moving) {
+    } else if (has_apollo_swap(b.get_gods()[1 - moving])) {
         credit_apollo_swap(b, 1 - moving, pan_bonus, scores);
     }
     const int p1_score = combine(scores[0], scores[1], gray_to_move ? WC_LAMBDA_STM : WC_LAMBDA_OPP);
