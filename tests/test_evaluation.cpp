@@ -125,4 +125,38 @@ TEST(TestEvaluation, WorkerSurroundedByUnclimbableSquaresContributesZero) {
     EXPECT_GT(score_position(levelOneBesideLevelTwo), score_position(trapped));
 }
 
+TEST(TestEvaluation, DiscountContestedLevelTwoSquareAgainstApollo) {
+    // Match 291487, ply 26, after Hermes plays C4-C3 and builds on D3.
+    const Board apollo("3N3N0N0N0N1G0B4N0N0N0N3N2G2N1N0N3N1N2B0N0N2N0N0N0N1HA0");
+    const Board artemis("3N3N0N0N0N1G0B4N0N0N0N3N2G2N1N0N3N1N2B0N0N2N0N0N0N1H10");
+    EXPECT_EQ(score_position(artemis), 1357);
+    EXPECT_EQ(score_position(apollo), 90);
+}
+
+TEST(TestEvaluation, ApolloSwapNeedsAFreeBuildSquare) {
+    using Constants::God;
+    std::array<sq_i, 25> blocks;
+    blocks.fill(4);
+    blocks[0] = blocks[24] = 0;
+    blocks[6] = blocks[12] = 2;
+    const auto evaluate_for = [&](God god) {
+        return score_position(create_board(blocks, {0, 6}, {12, 24}, 1, god, God::ARTEMIS));
+    };
+    EXPECT_EQ(evaluate_for(God::APOLLO), evaluate_for(God::ARTEMIS));
+    blocks[13] = 3;
+    EXPECT_GT(evaluate_for(God::APOLLO), evaluate_for(God::ARTEMIS));
+}
+
+TEST(TestEvaluation, OnlyOldApolloMayCreditAnUnrestrictedUphillSwap) {
+    using Constants::God;
+    std::array<sq_i, 25> blocks{};
+    blocks[12] = 1;
+    const auto evaluate_for = [&](God god, bool athena_up = false) {
+        return score_position(create_board(blocks, {0, 6}, {12, 24}, 1, god, God::ATHENA, athena_up));
+    };
+    EXPECT_EQ(evaluate_for(God::APOLLO), evaluate_for(God::ARTEMIS));
+    EXPECT_EQ(evaluate_for(God::OLD_APOLLO, true), evaluate_for(God::ARTEMIS, true));
+    EXPECT_GT(evaluate_for(God::OLD_APOLLO), evaluate_for(God::ARTEMIS));
+}
+
 } // namespace Santorini
