@@ -64,7 +64,7 @@ inline void rebuild_pan_drop_table() { PAN_DROP_TABLE = make_pan_drop_table(); }
 // Crimson: a worker whose only reachable neighbours (non-dome, at most one level up) are held by
 // enemy workers is "semi-trapped": the enemies are part of its wall and can often seal it. Its
 // score is multiplied by semi_trap_factor (1 = Fury 17.0.0; 0 = scored like a trapped worker).
-// Not applied when the trapped worker's god can move into an enemy's square (Apollo, Minotaur).
+// An enemy the worker could move into (Apollo swap, Minotaur push) is not part of the wall.
 inline double SEMI_TRAP_FACTOR = 1.0;
 #ifdef CRIMSON_COUNT
 struct SemiTrapCounter {
@@ -326,13 +326,26 @@ inline int score_position_impl(const Board& b, const Parameters& params) {
         // and those holding an enemy worker.
         int open_reach = 0, enemy_reach = 0;
         const bool enemy_side = worker_idx >= 2;
+        const auto own_god = b.get_gods()[worker_idx < 2 ? 0 : 1];
+        // Whether an enemy worker on reachable square n blocks this worker: old Apollo always
+        // swaps; new Apollo swaps only level or down; Minotaur pushes if the square behind is free.
+        const auto enemy_blocks = [&](sq_i n, int h) {
+            if (own_god == Constants::God::OLD_APOLLO) return false;
+            if (own_god == Constants::God::APOLLO) return h > height;
+            if (own_god == Constants::God::MINOTAUR) {
+                const int r = 2 * (n / 5) - square / 5, c = 2 * (n % 5) - square % 5;
+                if (r < 0 || r > 4 || c < 0 || c > 4) return true;
+                return !b.is_free(static_cast<sq_i>(5 * r + c));
+            }
+            return true;
+        };
         for (sq_i n : Constants::NEIGHBOURS[square]) {
             const int h = b.get_blocks()[n];
             if (h >= 4) continue;
             const int occupant = b.get_workers_map()[n];
             if (h <= height + 1) {
                 has_reachable_neighbor = true;
-                if (occupant != -1 && ((occupant >= 2) != enemy_side)) enemy_reach++;
+                if (occupant != -1 && ((occupant >= 2) != enemy_side) && enemy_blocks(n, h)) enemy_reach++;
                 else open_reach++;
             }
             if (occupant != -1) continue;
@@ -348,10 +361,7 @@ inline int score_position_impl(const Board& b, const Parameters& params) {
         if (!has_reachable_neighbor) SEMI_TRAP_COUNT.trapped++;
 #endif
         if (!has_reachable_neighbor) return 0;
-        const auto own_god = b.get_gods()[worker_idx < 2 ? 0 : 1];
-        const bool semi_trapped = open_reach == 0 && enemy_reach > 0 &&
-            own_god != Constants::God::APOLLO && own_god != Constants::God::OLD_APOLLO &&
-            own_god != Constants::God::MINOTAUR;
+        const bool semi_trapped = open_reach == 0 && enemy_reach > 0;
 #ifdef CRIMSON_COUNT
         if (semi_trapped) SEMI_TRAP_COUNT.semi++;
 #endif
