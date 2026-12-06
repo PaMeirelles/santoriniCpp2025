@@ -41,7 +41,7 @@ inline double WC_LAMBDA_OPP = 0.15;
 
 // Fraction of a favorable exchange to credit, from 0 to 100 percent.
 #ifndef FURY_APOLLO_SWAP_PERCENT
-#define FURY_APOLLO_SWAP_PERCENT 50
+#define FURY_APOLLO_SWAP_PERCENT 75   // Laber 18.0.1 release; 18.0.0 was 50
 #endif
 inline int APOLLO_SWAP_STM = FURY_APOLLO_SWAP_PERCENT;
 inline int APOLLO_SWAP_WAITING = FURY_APOLLO_SWAP_PERCENT;

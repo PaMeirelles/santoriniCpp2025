@@ -113,3 +113,19 @@ The follow-up start set SHA-256 is
 `5c7d489c1ca906e41ad6e3944d5c83cf859aa60fdaE10f6522e0cadf2540e27b`.
 The follow-up replay log SHA-256 is
 `2245840739167aa5e68efc332566ea08a1fb870f841261329ad1f3fca175aee7`.
+
+## Release: Paladini 18.0.1 Laber (2026-12-06)
+
+Round robin of swap credit 0/50/63/75/100% (setoption apollo_swap_stm/waiting on the 18.0.1 exe,
+`tuning/spsa/runs/rr_laber3..6`, bis8-apollo-balanced24-quick, p50 blitz11-60s node budgets),
+pooled 504 pairs over 68 starts, Elo vs 0% with 90% start-bootstrap intervals: 50% +57 [+30, +87],
+63% +63 [+21, +106], 75% +78 [+41, +120], 100% +55 [+19, +95]; parabola vertex ~73%.
+
+Confirmation node match, Paladini_18.0.1_Laber vs Paladini_17.0.0_Fury on all 456 starts of
+bis8-apollo-balanced24-quick (same budgets), released at 503 games / 251 start pairs: pairs won 73,
+lost 35, split 143, +53 Elo [+29, +77] per pair (Apollo games only; non-Apollo games are identical
+to Fury). On the 212 starts not used by the round robin: +44 [+20, +70]. Apollo mirrors (14 pairs)
+even. Games: santoriniMediator/logs/nodematch/laber1801-vs-fury1700-bis8Aquick.jsonl.
+
+The source default is now 75% (`FURY_APOLLO_SWAP_PERCENT`), credit also in Apollo mirrors; a default
+build searches identically (same nodes and moves) to the tested exe.

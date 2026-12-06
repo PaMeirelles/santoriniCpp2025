@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(Paladini_18.0.0_Laber)
+project(Paladini_18.0.1_Laber)
 
 set(CMAKE_CXX_STANDARD 20)
 
@@ -30,8 +30,9 @@ add_dusk_build(Paladini_18.0.1_Laber 15)
 # NULL_R_BY_DEPTH are the 15.1.0-15.3.0 study builds, kept for reproduction.
 # Gambit 16.0.0: per side the stronger worker counts (1+lambda) and the weaker (1-lambda), lambda 0.15.
 # Fury 17.0.0: a Pan worker scores 200 * n^1.15 for its n drop squares (empty neighbours >= 2 levels below).
-# Laber 18.0.0 (on Fury 17.0.0): Apollo gets 50% of the best favorable swap gap in static eval; 18.0.1 gives 75%.
-target_compile_definitions(Paladini_18.0.0_Laber PRIVATE NULL_MODE=1)
+# Laber 18.0.1 (on Fury 17.0.0): Apollo gets 75% of the best favorable swap gap in static eval (source default);
+# 18.0.0 was the 50% study build.
+target_compile_definitions(Paladini_18.0.0_Laber PRIVATE NULL_MODE=1 FURY_APOLLO_SWAP_PERCENT=50)
 target_compile_definitions(Paladini_18.0.1_Laber PRIVATE NULL_MODE=1 FURY_APOLLO_SWAP_PERCENT=75)
 
 # ############################################################################
