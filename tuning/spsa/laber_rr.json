@@ -1,0 +1,9 @@
+{
+ "engine": "build/Paladini_18.0.1_Laber.exe",
+ "positions": "glub61-balanced24x100-2blocks-vanillaAH",
+ "old_gods": "convert",
+ "only_gods": ["A"],
+ "node_budget": {"table": "blitz11-60s.json", "percentile": "p50", "scale": 1.0, "floor": 50000},
+ "iterations": 0, "alpha": 0.602, "gamma": 0.101, "A_ratio": 0.1, "seed": 13, "r_end": 0.01, "report_every": 25,
+ "params": {"apollo_swap_stm": {"start": 75, "c_end": 5, "min": 0, "max": 100}}
+}

@@ -39,6 +39,13 @@ inline int TEMPO = 25;
 inline double WC_LAMBDA_STM = 0.15;
 inline double WC_LAMBDA_OPP = 0.15;
 
+// Fraction of a favorable exchange to credit, from 0 to 100 percent.
+#ifndef FURY_APOLLO_SWAP_PERCENT
+#define FURY_APOLLO_SWAP_PERCENT 75   // Laber 18.0.1 release; 18.0.0 was 50
+#endif
+inline int APOLLO_SWAP_STM = FURY_APOLLO_SWAP_PERCENT;
+inline int APOLLO_SWAP_WAITING = FURY_APOLLO_SWAP_PERCENT;
+
 // Fury: Pan-only term for the squares a Pan worker can win on by dropping: empty, non-dome
 // neighbours at least two levels below it (for a worker on h2, the adjacent ground squares).
 // Adds pan_drop_mult * count^pan_drop_power to a Pan worker's score. mult 0 = Gambit 16.0.0.
@@ -170,6 +177,12 @@ inline const std::array<std::pair<const char*, double Parameters::*>, 20> EVAL_D
 // Sets one eval parameter of PARAMS (or TEMPO) and rebuilds the derived tables. Integer
 // parameters (TEMPO, centrality_gap, h2_gap) are rounded. Returns false for an unknown name.
 inline bool set_eval_param(const std::string& name, double value) {
+    if (name == "apollo_swap_stm" || name == "apollo_swap_waiting") {
+        if (!std::isfinite(value) || value < 0.0 || value > 100.0) return false;
+        (name == "apollo_swap_stm" ? APOLLO_SWAP_STM : APOLLO_SWAP_WAITING) =
+            static_cast<int>(std::lround(value));
+        return true;
+    }
     const int rounded = static_cast<int>(std::lround(value));
     if (name == "TEMPO") {
         TEMPO = rounded;
@@ -209,6 +222,8 @@ inline std::string describe_eval_params() {
     std::string out = "TEMPO " + std::to_string(TEMPO) + newline;
     out += "wc_lambda_stm " + std::to_string(WC_LAMBDA_STM) + newline;
     out += "wc_lambda_opp " + std::to_string(WC_LAMBDA_OPP) + newline;
+    out += "apollo_swap_stm " + std::to_string(APOLLO_SWAP_STM) + newline;
+    out += "apollo_swap_waiting " + std::to_string(APOLLO_SWAP_WAITING) + newline;
     out += "pan_drop_mult " + std::to_string(PAN_DROP_MULT) + newline;
     out += "pan_drop_power " + std::to_string(PAN_DROP_POWER) + newline;
     out += "centrality_gap " + std::to_string(PARAMS.centrality_gap) + newline;
@@ -217,6 +232,50 @@ inline std::string describe_eval_params() {
         out += std::string(param_name) + " " + std::to_string(PARAMS.*member) + newline;
     }
     return out;
+}
+
+inline bool has_apollo_swap(Constants::God god) {
+    return god == Constants::God::APOLLO || god == Constants::God::OLD_APOLLO;
+}
+
+inline void credit_apollo_swap(const Board& b, int apollo,
+                               const std::array<int, 4>& pan_bonus,
+                               std::array<int, 4>& scores) {
+    const bool to_move = (b.get_turn() == 1) == (apollo == 0);
+    const int percent = to_move ? APOLLO_SWAP_STM : APOLLO_SWAP_WAITING;
+    if (percent == 0) return;
+
+    const bool can_swap_up = b.get_gods()[apollo] == Constants::God::OLD_APOLLO &&
+                             !(to_move && b.get_prevent_up_next_turn());
+    const auto& workers = b.get_workers();
+    const auto& height = b.get_blocks();
+    const int first = 2 * apollo, enemy = 2 * (1 - apollo);
+    int best_gap = 0, best_from = first, best_to = enemy;
+    for (int from = first; from < first + 2; ++from) {
+        for (int to = enemy; to < enemy + 2; ++to) {
+            // Pan's drop bonus describes the current Pan worker and stays with it.
+            const int gap = scores[to] - pan_bonus[to] - scores[from];
+            if (gap <= 0 || gap < best_gap) continue;
+            // Break equal gaps by score, so worker order and board orientation do not matter.
+            if (gap == best_gap &&
+                std::pair(scores[from], scores[to]) <= std::pair(scores[best_from], scores[best_to])) continue;
+            const sq_i src = workers[from], dst = workers[to];
+            if (height[dst] > height[src] + static_cast<int>(can_swap_up) ||
+                !adj_ok(src, dst)) continue;
+
+            // Both squares remain occupied. A legal swap needs a free build square.
+            const auto& neighbors = Constants::NEIGHBOURS[dst];
+            if (std::none_of(neighbors.begin(), neighbors.end(),
+                             [&](sq_i square) { return b.is_free(square); })) continue;
+            best_gap = gap;
+            best_from = from;
+            best_to = to;
+        }
+    }
+    // One Apollo worker can swap this turn, even if several pairs qualify.
+    const int credit = (percent * best_gap + 50) / 100;
+    scores[best_from] += credit;
+    scores[best_to] -= credit;
 }
 
 // Custom parameter sets keep the live calculation so callers can change their weights.
@@ -229,6 +288,7 @@ inline int score_position_impl(const Board& b, const Parameters& params) {
             return power_score(count, multiplier, exponent);
         }
     };
+    std::array<int, 4> pan_bonus{};
     auto score_worker = [&](const int worker_idx) -> int {
         const sq_i square = b.get_workers()[worker_idx];
         const int height = b.get_blocks()[square];
@@ -274,7 +334,9 @@ inline int score_position_impl(const Board& b, const Parameters& params) {
 
         if (PAN_DROP_MULT != 0.0 && drop_h > 0 &&
             b.get_gods()[worker_idx < 2 ? 0 : 1] == Constants::God::PAN) {
+            const int base_support = static_cast<int>(support);
             support += PAN_DROP_TABLE[drop_h];
+            pan_bonus[worker_idx] = static_cast<int>(support) - base_support;
         }
 
         return p_score + h_score + static_cast<int>(support);
@@ -287,8 +349,16 @@ inline int score_position_impl(const Board& b, const Parameters& params) {
         return static_cast<int>(std::lround((1.0 + lambda) * strong + (1.0 - lambda) * weak));
     };
     const bool gray_to_move = b.get_turn() == 1;
-    const int p1_score = combine(score_worker(0), score_worker(1), gray_to_move ? WC_LAMBDA_STM : WC_LAMBDA_OPP);
-    const int p2_score = combine(score_worker(2), score_worker(3), gray_to_move ? WC_LAMBDA_OPP : WC_LAMBDA_STM);
+    std::array<int, 4> scores{score_worker(0), score_worker(1), score_worker(2), score_worker(3)};
+    const int moving = gray_to_move ? 0 : 1;
+    // With Apollo on both sides, only credit the player who gets the first chance to swap.
+    if (has_apollo_swap(b.get_gods()[moving])) {
+        credit_apollo_swap(b, moving, pan_bonus, scores);
+    } else if (has_apollo_swap(b.get_gods()[1 - moving])) {
+        credit_apollo_swap(b, 1 - moving, pan_bonus, scores);
+    }
+    const int p1_score = combine(scores[0], scores[1], gray_to_move ? WC_LAMBDA_STM : WC_LAMBDA_OPP);
+    const int p2_score = combine(scores[2], scores[3], gray_to_move ? WC_LAMBDA_OPP : WC_LAMBDA_STM);
 
     // The side to move gets the tempo bonus (score is from Gray's view). Blitz 11.0.2 gave
     // +50 to Gray only; a symmetric 25 keeps the same average bonus without the parity flip.

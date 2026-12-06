@@ -132,6 +132,16 @@ public:
                 } catch (const std::exception&) {
                     std::cerr << "Bad setoption value for " << name << ": " << value_text << std::endl;
                 }
+            } else if (command == "evalq") {
+                // Analysis: static eval and qsearch (depth 0) from the side to move, full window.
+                if (board) {
+                    Board b = *board;
+                    SearchInfo si(b, 0, std::chrono::high_resolution_clock::now() + std::chrono::hours(1));
+                    KillerMoves k;
+                    const int s = evaluate(b);
+                    const int q = qsearch(si, -MATE * 100, MATE * 100, k, 0);
+                    std::cout << "info static " << s << " qsearch " << q << " qnodes " << si.nodes << std::endl;
+                }
             } else if (command == "evalparams") {
                 std::cout << describe_eval_params() << "evalparams done" << std::endl;
             } else if (command == "quit") {
