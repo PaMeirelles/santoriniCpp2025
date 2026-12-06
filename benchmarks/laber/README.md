@@ -1,4 +1,10 @@
-# Fury Apollo swap experiment
+# Laber: Apollo swap credit in static eval
+
+Laber is a candidate for Paladini 18 built on Fury 17.0.0. Its builds were first
+labelled `Paladini_17.0.1_Fury` (now `Paladini_18.0.0_Laber`) and
+`Paladini_17.0.2_Fury` (now `Paladini_18.0.1_Laber`). Game logs written before the
+rename carry the old labels; import them with
+`--rename Paladini_17.0.1_Fury=Paladini_18.0.0_Laber --rename Paladini_17.0.2_Fury=Paladini_18.0.1_Laber`.
 
 Fury scores the four workers on the current board. Apollo can claim a better
 adjacent square by swapping, so the candidate shifts a fraction of the worker
@@ -22,8 +28,8 @@ The 75% build also sets `-DFURY_APOLLO_SWAP_PERCENT=75`.
 | Build | Swap credit | Executable SHA-256 |
 | --- | ---: | --- |
 | Fury 17.0.0 release, `ce7af24` | 0% | `a9b9e74f7058c26313475de5b2962597dd0f22f1bc6ed6e489f3789014cec0c0` |
-| Fury 17.0.1 | 50% | `8b74d52d86f61b1581aca8fce5cb1ec49e4d33225070884715c4d8e5ac4a368b` |
-| Fury 17.0.2 | 75% | `c611c06df39e9fd3b48348b756cfd6f6fe1737367deba3348b871d22c16a2886` |
+| Laber 18.0.0 | 50% | `8b74d52d86f61b1581aca8fce5cb1ec49e4d33225070884715c4d8e5ac4a368b` |
+| Laber 18.0.1 | 75% | `c611c06df39e9fd3b48348b756cfd6f6fe1737367deba3348b871d22c16a2886` |
 | Fury 17.0.0 diagnostic control, `e5d009a` | 0% | `07fff7aba73d2c8cfe4889d37b30e5f33706a9b280a71d02866ddd33e6528ef8` |
 
 ## Match 291487, ply 26
@@ -39,7 +45,7 @@ the same height. Fury's climber-only quiescence omits that reply.
 | 75% | +33 | +274 | −542 |
 | 100% | +33 | +274 | −1,175 |
 
-Fury 17.0.0 chose C4–C3 at depths 1 and 2. Both candidates chose C4–B5 at
+Fury 17.0.0 chose C4–C3 at depths 1 and 2. Both Laber builds chose C4–B5 at
 those depths. All three chose C4–C3 at depth 8 and C4–B5 at depth 12. The
 feature addresses the shallow evaluation spike. Deeper search still compares
 actual continuations.
@@ -85,8 +91,8 @@ Game records were written locally because the PostgreSQL connection timed out.
 
 | Candidate vs Fury 17.0.0 | Wins / games | Score | As Apollo | Against Apollo | Apollo mirror | Exact paired two-sided p |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Fury 17.0.1 | 66 / 114 | 57.9% | 31 / 54 | 30 / 54 | 5 / 6 | 0.0784 |
-| Fury 17.0.2 | 70 / 114 | 61.4% | 28 / 54 | 37 / 54 | 5 / 6 | 0.0146 |
+| Laber 18.0.0 | 66 / 114 | 57.9% | 31 / 54 | 30 / 54 | 5 / 6 | 0.0784 |
+| Laber 18.0.1 | 70 / 114 | 61.4% | 28 / 54 | 37 / 54 | 5 / 6 | 0.0146 |
 
 The 75% candidate then won 21 of 38 games on one fresh symmetry-distinct
 start per ordered matchup, with no overlap with the initial set. The node

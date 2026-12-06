@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(Paladini_17.0.1_Fury)
+project(Paladini_18.0.0_Laber)
 
 set(CMAKE_CXX_STANDARD 20)
 
@@ -23,15 +23,16 @@ function(add_dusk_build target multiplier_tenths)
     target_compile_definitions(${target} PRIVATE DUSK_NEXT_DEPTH_TENTHS=${multiplier_tenths})
 endfunction()
 
-add_dusk_build(Paladini_17.0.1_Fury 15)
-add_dusk_build(Paladini_17.0.2_Fury 15)
+add_dusk_build(Paladini_18.0.0_Laber 15)
+add_dusk_build(Paladini_18.0.1_Laber 15)
 # Kimura: Solar without null-move pruning (search.h NULL_MODE 1). 15.0.1 adds the new Apollo
 # (no swapping up) and Hermes (both workers walk) next to Old Apollo and Old Hermes. NULL_MODE 2/3 and
 # NULL_R_BY_DEPTH are the 15.1.0-15.3.0 study builds, kept for reproduction.
 # Gambit 16.0.0: per side the stronger worker counts (1+lambda) and the weaker (1-lambda), lambda 0.15.
 # Fury 17.0.0: a Pan worker scores 200 * n^1.15 for its n drop squares (empty neighbours >= 2 levels below).
-target_compile_definitions(Paladini_17.0.1_Fury PRIVATE NULL_MODE=1)
-target_compile_definitions(Paladini_17.0.2_Fury PRIVATE NULL_MODE=1 FURY_APOLLO_SWAP_PERCENT=75)
+# Laber 18.0.0 (on Fury 17.0.0): Apollo gets 50% of the best favorable swap gap in static eval; 18.0.1 gives 75%.
+target_compile_definitions(Paladini_18.0.0_Laber PRIVATE NULL_MODE=1)
+target_compile_definitions(Paladini_18.0.1_Laber PRIVATE NULL_MODE=1 FURY_APOLLO_SWAP_PERCENT=75)
 
 # ############################################################################
 # # TESTING
