@@ -65,7 +65,13 @@ inline void rebuild_pan_drop_table() { PAN_DROP_TABLE = make_pan_drop_table(); }
 // enemy workers is "semi-trapped": the enemies are part of its wall and can often seal it. Its
 // score is multiplied by semi_trap_factor (1 = Fury 17.0.0; 0 = scored like a trapped worker).
 // An enemy the worker could move into (Apollo swap, Minotaur push) is not part of the wall.
-inline double SEMI_TRAP_FACTOR = 1.0;
+// Split by how easily the wall closes: semi_trap_factor_up when every blocking enemy stands one
+// level up (it steps away and builds there, leaving h+2), semi_trap_factor_level when some
+// blocking enemy stands level or below. A Hephaestus enemy on the same level counts as one up
+// below height 2 (his second build on the vacated square makes it h+2; it cannot be a dome).
+// "semi_trap_factor" sets both.
+inline double SEMI_TRAP_FACTOR_UP = 1.0;
+inline double SEMI_TRAP_FACTOR_LEVEL = 1.0;
 #ifdef CRIMSON_COUNT
 struct SemiTrapCounter {
     long long workers = 0, trapped = 0, semi = 0;
@@ -212,9 +218,10 @@ inline bool set_eval_param(const std::string& name, double value) {
         rebuild_pan_drop_table();
         return true;
     }
-    if (name == "semi_trap_factor") {
-        SEMI_TRAP_FACTOR = value;
-        return true;
+    if (name == "semi_trap_factor" || name == "semi_trap_factor_up") SEMI_TRAP_FACTOR_UP = value;
+    if (name == "semi_trap_factor" || name == "semi_trap_factor_level") SEMI_TRAP_FACTOR_LEVEL = value;
+    if (name.rfind("semi_trap_factor", 0) == 0) {
+        return name == "semi_trap_factor" || name == "semi_trap_factor_up" || name == "semi_trap_factor_level";
     }
     if (name == "centrality_gap") {
         PARAMS.centrality_gap = rounded;
@@ -246,7 +253,8 @@ inline std::string describe_eval_params() {
     out += "apollo_swap_waiting " + std::to_string(APOLLO_SWAP_WAITING) + newline;
     out += "pan_drop_mult " + std::to_string(PAN_DROP_MULT) + newline;
     out += "pan_drop_power " + std::to_string(PAN_DROP_POWER) + newline;
-    out += "semi_trap_factor " + std::to_string(SEMI_TRAP_FACTOR) + newline;
+    out += "semi_trap_factor_up " + std::to_string(SEMI_TRAP_FACTOR_UP) + newline;
+    out += "semi_trap_factor_level " + std::to_string(SEMI_TRAP_FACTOR_LEVEL) + newline;
     out += "centrality_gap " + std::to_string(PARAMS.centrality_gap) + newline;
     out += "h2_gap " + std::to_string(PARAMS.h2_gap) + newline;
     for (const auto& [param_name, member] : EVAL_DOUBLE_PARAMS) {
@@ -324,7 +332,8 @@ inline int score_position_impl(const Board& b, const Parameters& params) {
         bool has_reachable_neighbor = false;
         // Crimson: reachable neighbours that are empty or hold a friendly worker (not a wall),
         // and those holding an enemy worker.
-        int open_reach = 0, enemy_reach = 0;
+        int open_reach = 0, enemy_reach = 0, enemy_up = 0;
+        const bool enemy_heph = b.get_gods()[worker_idx < 2 ? 1 : 0] == Constants::God::HEPHAESTUS;
         const bool enemy_side = worker_idx >= 2;
         const auto own_god = b.get_gods()[worker_idx < 2 ? 0 : 1];
         // Whether an enemy worker on reachable square n blocks this worker: old Apollo always
@@ -345,7 +354,10 @@ inline int score_position_impl(const Board& b, const Parameters& params) {
             const int occupant = b.get_workers_map()[n];
             if (h <= height + 1) {
                 has_reachable_neighbor = true;
-                if (occupant != -1 && ((occupant >= 2) != enemy_side) && enemy_blocks(n, h)) enemy_reach++;
+                if (occupant != -1 && ((occupant >= 2) != enemy_side) && enemy_blocks(n, h)) {
+                    enemy_reach++;
+                    if (h == height + 1 || (enemy_heph && h == height && h <= 1)) enemy_up++;
+                }
                 else open_reach++;
             }
             if (occupant != -1) continue;
@@ -391,8 +403,9 @@ inline int score_position_impl(const Board& b, const Parameters& params) {
         }
 
         const int total = p_score + h_score + static_cast<int>(support);
-        if (semi_trapped && SEMI_TRAP_FACTOR != 1.0) {
-            return static_cast<int>(std::lround(SEMI_TRAP_FACTOR * total));
+        if (semi_trapped) {
+            const double factor = enemy_up == enemy_reach ? SEMI_TRAP_FACTOR_UP : SEMI_TRAP_FACTOR_LEVEL;
+            if (factor != 1.0) return static_cast<int>(std::lround(factor * total));
         }
         return total;
     };
