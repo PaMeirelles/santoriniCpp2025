@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXE = os.path.join(HERE, "probe.exe")
 POS = [l.split() for l in open(os.path.join(HERE, "../nullmove/positions.txt"))]
-WORKERS = 12
+WORKERS = int(os.environ.get("LIBERTY_WORKERS", "12"))
 
 
 def run(depth, name, params):
@@ -78,4 +78,4 @@ if __name__ == "__main__":
         run(depth, name, params)
         names.append(name)
     for name in names:
-        print(compare(depth, name), flush=True)
+        print("RESULT " + compare(depth, name), flush=True)

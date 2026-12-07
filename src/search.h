@@ -241,6 +241,70 @@ constexpr std::array<std::array<int, 4>, 4> BLOCK_SCORING_DOME =
     }};
 
 
+// Liberty ordering: a fitted move score (benchmarks/liberty, oracle cut labels at depth-8 search
+// nodes). on = false keeps Fiesta's score. Feature units follow benchmarks/liberty/features.py:
+// hs = HEIGHT_SCORING value, block = Fiesta block score / 10, dn = double-neighbour gain / 10,
+// fh/th/bh = heights before the move, nb_h = build square height after it, counts are workers.
+// eval_depth > 0 adds eval_w * (static eval after the move, mover's view, clipped +-3000) / 100
+// at nodes with depth >= eval_depth; it runs only once the TT move has failed or is missing.
+struct OrderWeights {
+    bool on = false;
+    double hs = 800, block = 0, dn = 0, fh = 0, th = 0, nb_h = 0, bh = 0, dome = 0, extra = 0;
+    double give_climb = 0, give_win = 0, dome_block = 0, b_near_ally = 0, b_near_enemy = 0;
+    double up_steps = 0, enemy_dist = 0;
+    int eval_depth = 0;
+    double eval_w = 0;
+};
+inline OrderWeights ORDER_W;
+
+inline int liberty_order_score(const Moves::Move& mv, const Board& board, int ally, int enemy_1, int enemy_2,
+                               int hs, int block_score) {
+    const auto& h = board.get_blocks();
+    const auto& w = board.get_workers();
+    const int fh = h[mv.from_sq], th = h[mv.to_sq], bh = h[mv.build_sq];
+    const bool has_extra = mv.extra_build_sq.has_value();
+    const bool double_build = has_extra && *mv.extra_build_sq == mv.build_sq;
+    const int nb_h = std::min(4, mv.dome ? 4 : bh + (double_build ? 2 : 1));
+    const int extra_sq = has_extra && !double_build ? *mv.extra_build_sq : -1;
+    const int enemies[2] = {w[enemy_1], w[enemy_2]};
+    auto after = [&](int s) {   // height of s after the move's builds
+        if (s == mv.build_sq) return nb_h;
+        if (s == extra_sq) return std::min(4, h[s] + 1);
+        return int(h[s]);
+    };
+    int give_climb = 0, give_win = 0, dome_block = 0, near_enemy = 0, enemy_dist = 4;
+    for (int e : enemies) {
+        if (adj_ok(e, mv.build_sq)) {
+            ++near_enemy;
+            if (nb_h < 4 && nb_h - h[e] == 1) ++give_climb;
+        }
+        for (int s : {int(mv.build_sq), extra_sq}) {
+            if (s < 0 || !adj_ok(e, s) || h[e] != 2) continue;
+            if (after(s) == 3) ++give_win;
+            else if (h[s] == 3 && after(s) == 4) ++dome_block;
+        }
+        const int dx = std::abs(e % 5 - mv.to_sq % 5), dy = std::abs(e / 5 - mv.to_sq / 5);
+        enemy_dist = std::min(enemy_dist, std::max(dx, dy));
+    }
+    const int ally_sq = w[ally];
+    int up_steps = 0;
+    const auto& nb = Constants::NEIGHBOURS[mv.to_sq];
+    for (size_t k = 0; k < nb.count; ++k) {
+        const int s = nb.neighbours[k];
+        if (s == ally_sq || s == enemies[0] || s == enemies[1]) continue;
+        const int hs2 = after(s);
+        if (hs2 < 4 && hs2 - th == 1) ++up_steps;
+    }
+    const double dn = Constants::DOUBLE_NEIGHBORS[mv.to_sq] - Constants::DOUBLE_NEIGHBORS[mv.from_sq];
+    const auto& W = ORDER_W;
+    const double s = W.hs * hs + W.block * block_score / 10.0 + W.dn * dn / 10.0 + W.fh * fh + W.th * th +
+                     W.nb_h * nb_h + W.bh * bh + W.dome * mv.dome + W.extra * has_extra +
+                     W.give_climb * give_climb + W.give_win * give_win + W.dome_block * dome_block +
+                     W.b_near_ally * adj_ok(ally_sq, mv.build_sq) + W.b_near_enemy * near_enemy +
+                     W.up_steps * up_steps + W.enemy_dist * enemy_dist;
+    return static_cast<int>(std::lround(std::clamp(s, -600000.0, 600000.0)));
+}
+
 inline void score_moves(std::vector<Moves::Move> &moves, const Board& board, const KillerMoves& k_moves, const int ply) {
     auto k1 = ply >= 0 && ply < MAX_PLY ? k_moves.killers[ply][0] : std::nullopt;
     auto k2 = ply >= 0 && ply < MAX_PLY ? k_moves.killers[ply][1] : std::nullopt;
@@ -315,6 +379,11 @@ inline void score_moves(std::vector<Moves::Move> &moves, const Board& board, con
         // --- Final Score Calculation ---
         const sq_i from_h = board.get_blocks()[mv.from_sq];
         const sq_i to_h = board.get_blocks()[mv.to_sq];
+        if (ORDER_W.on) {
+            mv.score = mv.winning ? 650000
+                : liberty_order_score(mv, board, ally, enemy_1, enemy_2, HEIGHT_SCORING[from_h][to_h], current_block_score);
+            continue;
+        }
         mv.score = HEIGHT_SCORING[from_h][to_h] * 800 +
             current_block_score * 10 +
             (Constants::DOUBLE_NEIGHBORS[mv.to_sq] - Constants::DOUBLE_NEIGHBORS[mv.from_sq]);
@@ -351,6 +420,21 @@ inline bool set_search_param(const std::string& name, double value) {
     else if (name == "liberty_independent") LIBERTY.independent = v != 0;
     else if (name == "liberty_climbers") LIBERTY.climbers = v != 0;
     else if (name == "liberty_stats") LIBERTY.stats = v != 0;
+    else if (name == "liberty_order") ORDER_W.on = v != 0;
+    else if (name == "liberty_eval_depth") ORDER_W.eval_depth = v;
+    else if (name == "liberty_eval_w") ORDER_W.eval_w = value;
+    else if (name.rfind("liberty_w_", 0) == 0) {
+        const std::string f = name.substr(10);
+        double* slot = f == "hs" ? &ORDER_W.hs : f == "block" ? &ORDER_W.block : f == "dn" ? &ORDER_W.dn
+            : f == "fh" ? &ORDER_W.fh : f == "th" ? &ORDER_W.th : f == "nb_h" ? &ORDER_W.nb_h
+            : f == "bh" ? &ORDER_W.bh : f == "dome" ? &ORDER_W.dome : f == "extra" ? &ORDER_W.extra
+            : f == "give_climb" ? &ORDER_W.give_climb : f == "give_win" ? &ORDER_W.give_win
+            : f == "dome_block" ? &ORDER_W.dome_block : f == "b_near_ally" ? &ORDER_W.b_near_ally
+            : f == "b_near_enemy" ? &ORDER_W.b_near_enemy : f == "up_steps" ? &ORDER_W.up_steps
+            : f == "enemy_dist" ? &ORDER_W.enemy_dist : nullptr;
+        if (!slot) return false;
+        *slot = value;
+    }
     else return false;
     return true;
 }
@@ -484,6 +568,18 @@ inline void pick_move(std::vector<Moves::Move>& moves, size_t start_index) {
     }
     if (best_idx != start_index) {
         std::swap(moves[start_index], moves[best_idx]);
+    }
+}
+
+// Liberty: blend the static eval after each move into its ordering score at deep enough nodes.
+inline void liberty_eval_order(std::vector<Moves::Move>& moves, Board& board, int depth) {
+    if (ORDER_W.eval_depth <= 0 || depth < ORDER_W.eval_depth) return;
+    for (auto& m : moves) {
+        if (m.winning || m.score >= 650000) continue;
+        board.make_move(m);
+        const int e = std::clamp(-evaluate(board), -3000, 3000);
+        board.unmake_move(m);
+        m.score += static_cast<int>(std::lround(ORDER_W.eval_w * e / 100.0));
     }
 }
 
@@ -645,6 +741,7 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
     int move_count = 0;
     auto climber_moves = search_info.board.generate_climber_moves();
     score_moves(climber_moves, search_info.board, k_moves, ply);
+    liberty_eval_order(climber_moves, search_info.board, depth);
 
     for (size_t i = 0; i < climber_moves.size(); ++i) {
         move_count++;
@@ -704,6 +801,7 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
 
 
     score_moves(quiet_moves, search_info.board, k_moves, ply);
+    liberty_eval_order(quiet_moves, search_info.board, depth);
     std::sort(quiet_moves.begin(), quiet_moves.end());
 
     int static_eval = 0;
