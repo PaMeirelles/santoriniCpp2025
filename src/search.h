@@ -258,6 +258,8 @@ struct OrderWeights {
     // killer > 0: killers get this bonus on top of their fitted score instead of 700000-900000.
     bool merge = false;
     double killer = 0;
+    int min_depth = 1;     // fitted score only at full-width nodes with depth >= min_depth
+    bool active = false;   // set per node by search(); q-search and shallow nodes keep Fiesta's score
 };
 inline OrderWeights ORDER_W;
 
@@ -321,7 +323,7 @@ inline void score_moves(std::vector<Moves::Move> &moves, const Board& board, con
             return;
         }
         // --- Killer Move Heuristic (unchanged) ---
-        const bool fitted_killer = ORDER_W.on && ORDER_W.killer > 0;
+        const bool fitted_killer = ORDER_W.active && ORDER_W.killer > 0;
         const bool is_killer = (k1.has_value() && *k1 == mv) || (k2.has_value() && *k2 == mv) || (k3.has_value() && *k3 == mv);
         if (fitted_killer) {
             // scored below with the fitted terms plus the killer bonus
@@ -387,7 +389,7 @@ inline void score_moves(std::vector<Moves::Move> &moves, const Board& board, con
         // --- Final Score Calculation ---
         const sq_i from_h = board.get_blocks()[mv.from_sq];
         const sq_i to_h = board.get_blocks()[mv.to_sq];
-        if (ORDER_W.on) {
+        if (ORDER_W.active) {
             mv.score = mv.winning ? 650000
                 : liberty_order_score(mv, board, ally, enemy_1, enemy_2, HEIGHT_SCORING[from_h][to_h], current_block_score)
                   + (fitted_killer && is_killer ? static_cast<int>(ORDER_W.killer) : 0);
@@ -433,6 +435,7 @@ inline bool set_search_param(const std::string& name, double value) {
     else if (name == "liberty_eval_depth") ORDER_W.eval_depth = v;
     else if (name == "liberty_eval_w") ORDER_W.eval_w = value;
     else if (name == "liberty_merge") ORDER_W.merge = v != 0;
+    else if (name == "liberty_order_depth") ORDER_W.min_depth = v;
     else if (name == "liberty_w_killer") ORDER_W.killer = value;
     else if (name.rfind("liberty_w_", 0) == 0) {
         const std::string f = name.substr(10);
@@ -628,6 +631,7 @@ inline int qsearch(SearchInfo& search_info, int alpha, int beta, KillerMoves& k_
 
     int searched=0;
     bool visited_to_sq[25] = {false};
+    ORDER_W.active = false;
     score_moves(climber_moves, search_info.board, k_moves, ply);
 
     for (size_t i = 0; i < climber_moves.size(); ++i) {
@@ -751,7 +755,8 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
     }
     int move_count = 0;
     auto climber_moves = search_info.board.generate_climber_moves();
-    const bool merged = ORDER_W.on && ORDER_W.merge;
+    ORDER_W.active = ORDER_W.on && depth >= ORDER_W.min_depth;
+    const bool merged = ORDER_W.active && ORDER_W.merge;
     std::vector<Moves::Move> merged_climbers;
     if (merged) {
         for (auto& m : climber_moves) m.climber = true;
@@ -818,6 +823,7 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
 
 
 
+    ORDER_W.active = ORDER_W.on && depth >= ORDER_W.min_depth;
     score_moves(quiet_moves, search_info.board, k_moves, ply);
     liberty_eval_order(quiet_moves, search_info.board, depth);
     std::sort(quiet_moves.begin(), quiet_moves.end());
