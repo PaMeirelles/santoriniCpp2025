@@ -30,7 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from spsa import DEFAULT_MEDIATOR, REPO, load_starts  # noqa: E402
 
 
-def play_pair_games(engine: str, start: str, pa: dict, pb: dict, budget) -> tuple[list[int], list[dict]]:
+def play_pair_games(engine: str, start: str, pa: dict, pb: dict, budget, clock: float | None = None) -> tuple[list[int], list[dict]]:
     """Two games on one start, a as Gray then as Blue. Returns a's scores (1 win) and the games."""
     from client.controller import Controller
     from game.board import Board
@@ -38,8 +38,12 @@ def play_pair_games(engine: str, start: str, pa: dict, pb: dict, budget) -> tupl
     scores, games = [], []
     for a_is_gray in (True, False):
         g, b = (pa, pb) if a_is_gray else (pb, pa)
-        ctrl = Controller(start, None, None, engine, engine, headless=True,
-                          gray_engine_params=g, blue_engine_params=b, node_budget=budget)
+        if clock:   # timed: both sides get CLOCK seconds, no node budget
+            ctrl = Controller(start, clock, clock, engine, engine, headless=True,
+                              gray_engine_params=g, blue_engine_params=b)
+        else:
+            ctrl = Controller(start, None, None, engine, engine, headless=True,
+                              gray_engine_params=g, blue_engine_params=b, node_budget=budget)
         result, moves = ctrl.run_game()
         if result is None or abs(result) == 3:
             raise RuntimeError(f"engine failure (result {result})")
@@ -98,6 +102,7 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=11)
     ap.add_argument("--label", default="Gambit", help="player label prefix in games.jsonl")
     ap.add_argument("--mediator", default=str(DEFAULT_MEDIATOR))
+    ap.add_argument("--clock", type=float, help="seconds per side per game: timed games instead of node budgets")
     ap.add_argument("--reuse", nargs="*", default=[],
                     help="earlier runs whose (start, pairing) results count as done here (to add a value)")
     ap.add_argument("--report", nargs="*", metavar="RUN",
@@ -141,11 +146,13 @@ def main() -> None:
 
     run.mkdir(parents=True, exist_ok=True)
     meta = {"param": args.param, "values": args.values, "seed": args.seed, "per_matchup": args.per_matchup,
-            "starts": len(starts), "sha256": exe_sha, "config": cfg}
+            "starts": len(starts), "sha256": exe_sha, "config": cfg, "clock": args.clock}
+    if args.clock:
+        settings = {"clock_s": args.clock}
     meta_path = run / "meta.json"
     if meta_path.exists():
         old = json.loads(meta_path.read_text(encoding="utf-8"))
-        if any(old.get(x) != meta[x] for x in ("param", "values", "seed", "per_matchup", "sha256")):
+        if any(old.get(x) != meta[x] for x in ("param", "values", "seed", "per_matchup", "sha256", "clock")):
             raise SystemExit(f"{run} was started with other settings or another exe; use another --run")
     else:
         meta_path.write_text(json.dumps(meta, indent=1), encoding="utf-8")
@@ -172,7 +179,7 @@ def main() -> None:
     def job(k: int):
         a, b = pairings[(k - 1) % len(pairings)]
         start = starts[(k - 1) // len(pairings)]
-        return (k, a, b, start) + play_pair_games(engine, start, params_of(a), params_of(b), budget)
+        return (k, a, b, start) + play_pair_games(engine, start, params_of(a), params_of(b), budget, args.clock)
 
     with log.open("a", encoding="utf-8") as sink, games_log.open("a", encoding="utf-8") as gsink, \
             cf.ThreadPoolExecutor(args.workers) as pool:
@@ -193,8 +200,7 @@ def main() -> None:
             gsink.flush()
             sink.write(json.dumps({"k": k, "a": a, "b": b, "start": start, "scores": scores}) + "\n")
             sink.flush()
-            if n % 100 == 0:
-                print(f"[{len(done) + n}/{n_pairs} pairs]", flush=True)
+            print(f"PROGRESS {len(done) + n}/{n_pairs} pairs", flush=True)  # read by tools/lab
 
 
 if __name__ == "__main__":
