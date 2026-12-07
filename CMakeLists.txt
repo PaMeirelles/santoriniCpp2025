@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(Paladini_18.0.1_Laber)
+project(Paladini_19.0.0_Fiesta)
 
 set(CMAKE_CXX_STANDARD 20)
 
@@ -25,6 +25,7 @@ endfunction()
 
 add_dusk_build(Paladini_18.0.0_Laber 15)
 add_dusk_build(Paladini_18.0.1_Laber 15)
+add_dusk_build(Paladini_19.0.0_Fiesta 15)
 # Kimura: Solar without null-move pruning (search.h NULL_MODE 1). 15.0.1 adds the new Apollo
 # (no swapping up) and Hermes (both workers walk) next to Old Apollo and Old Hermes. NULL_MODE 2/3 and
 # NULL_R_BY_DEPTH are the 15.1.0-15.3.0 study builds, kept for reproduction.
@@ -33,7 +34,9 @@ add_dusk_build(Paladini_18.0.1_Laber 15)
 # Laber 18.0.1 (on Fury 17.0.0): Apollo gets 75% of the best favorable swap gap in static eval (source default);
 # 18.0.0 was the 50% study build.
 target_compile_definitions(Paladini_18.0.0_Laber PRIVATE NULL_MODE=1 FURY_APOLLO_SWAP_PERCENT=50)
-target_compile_definitions(Paladini_18.0.1_Laber PRIVATE NULL_MODE=1 FURY_APOLLO_SWAP_PERCENT=75)
+target_compile_definitions(Paladini_18.0.1_Laber PRIVATE NULL_MODE=1 FURY_APOLLO_SWAP_PERCENT=75 SEMI_TRAP_DEFAULT_OFF=1)
+# Fiesta 19.0.0 (on Laber 18.0.1): a worker walled in partly by enemy workers keeps 50% of its score (source default).
+target_compile_definitions(Paladini_19.0.0_Fiesta PRIVATE NULL_MODE=1)
 
 # ############################################################################
 # # TESTING

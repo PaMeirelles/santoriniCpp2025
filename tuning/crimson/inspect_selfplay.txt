@@ -1,0 +1,95 @@
+--- up wall, walled side Gray (gods 60), walled side lost, eval p(walled wins) 0.06 -> 0.04 at 0.25
+    0N0N1N4N1G0N0N0N2B3N0N0N0N0N1B0N3N2N0N0N0N0N1G0N0N0600
+     0. 0. 1. X. 1G
+     0. 0. 0. 2B 3.
+     0. 0. 0. 0. 1B
+     0. 3. 2. 0. 0.
+     0. 0. 1G 0. 0.
+--- up wall, walled side Gray (gods 60), walled side lost, eval p(walled wins) 0.28 -> 0.23 at 0.25
+    0N0N1N4N1G0N0N0N2B4N0N0N0N0N1B0N3N2N0N0N0N0N1G0N0N1600
+     0. 0. 1. X. 1G
+     0. 0. 0. 2B X.
+     0. 0. 0. 0. 1B
+     0. 3. 2. 0. 0.
+     0. 0. 1G 0. 0.
+--- up wall, walled side Gray (gods 60), walled side lost, eval p(walled wins) 0.19 -> 0.16 at 0.25
+    0N0N1N4N1G0N0N0N2B4N0N0N0N0B1N0N3N3N0N0N0N0N1G0N0N0600
+     0. 0. 1. X. 1G
+     0. 0. 0. 2B X.
+     0. 0. 0. 0B 1.
+     0. 3. 3. 0. 0.
+     0. 0. 1G 0. 0.
+--- up wall, walled side Gray (gods 60), walled side lost, eval p(walled wins) 0.12 -> 0.09 at 0.25
+    0N0N1N4N1G0N0N0N2B4N0N0N0N0B1N0N3N3N0G1N0N0N1N0N0N1600
+     0. 0. 1. X. 1G
+     0. 0. 0. 2B X.
+     0. 0. 0. 0B 1.
+     0. 3. 3. 0G 1.
+     0. 0. 1. 0. 0.
+--- up wall, walled side Gray (gods 60), walled side lost, eval p(walled wins) 0.04 -> 0.03 at 0.25
+    0N0N1N4N1G0N0N0N2B4N0N0N0N0N2N0N3N3N0G1B0N0N1N0N0N0600
+     0. 0. 1. X. 1G
+     0. 0. 0. 2B X.
+     0. 0. 0. 0. 2.
+     0. 3. 3. 0G 1B
+     0. 0. 1. 0. 0.
+--- level wall, walled side Blue (gods 28), walled side lost, eval p(walled wins) 0.24 -> 0.07 at 0.25
+    0N0N0N0N0N3N0N0N0N1N3N0N1N1N4N1N1N0B2G2G1N4N4N4N2B0280
+     0. 0. 0. 0. 0.
+     3. 0. 0. 0. 1.
+     3. 0. 1. 1. X.
+     1. 1. 0B 2G 2G
+     1. X. X. X. 2B
+--- level wall, walled side Blue (gods 28), walled side lost, eval p(walled wins) 0.16 -> 0.05 at 0.25
+    0N0N0N0N0N3N0N0N0N1N3N0B2N1N4N1N2N1N2G2G1N4N4N4N2B1281
+     0. 0. 0. 0. 0.
+     3. 0. 0. 0. 1.
+     3. 0B 2. 1. X.
+     1. 2. 1. 2G 2G
+     1. X. X. X. 2B
+--- level wall, walled side Blue (gods 28), walled side lost, eval p(walled wins) 0.03 -> 0.01 at 0.25
+    0N0N0N0N0N3N0N0B0N1N3N0N2N2N4N1N2N1N2G2G1N4N4N4N2B0280
+     0. 0. 0. 0. 0.
+     3. 0. 0B 0. 1.
+     3. 0. 2. 2. X.
+     1. 2. 1. 2G 2G
+     1. X. X. X. 2B
+--- level wall, walled side Gray (gods 67), walled side lost, eval p(walled wins) 0.00 -> 0.00 at 0.25
+    0N0G2N4N2G0N1N4N2B2B0N4N1N2N3N0N0N4N4N0N0N1N0N0N0N0670
+     0. 0G 2. X. 2G
+     0. 1. X. 2B 2B
+     0. X. 1. 2. 3.
+     0. 0. X. X. 0.
+     0. 1. 0. 0. 0.
+--- level wall, walled side Gray (gods 67), walled side lost, eval p(walled wins) 0.02 -> 0.00 at 0.25
+    0N0N2N4N2G0N1N4N2B2B0N4N1N2N4N0N0N4N4N0G0N1N0N0N0N1670
+     0. 0. 2. X. 2G
+     0. 1. X. 2B 2B
+     0. X. 1. 2. X.
+     0. 0. X. X. 0G
+     0. 1. 0. 0. 0.
+
+type: n, walled side's actual win rate, eval prediction at factor 1 -> 0.25
+level            n  1629  actual 0.268  pred 0.401 -> 0.288
+level vs god 0   n   209  actual 0.010  pred 0.270 -> 0.196
+level vs god 1   n   174  actual 0.155  pred 0.354 -> 0.257
+level vs god 2   n   135  actual 0.052  pred 0.336 -> 0.215
+level vs god 4   n    53  actual 0.528  pred 0.547 -> 0.436
+level vs god 5   n    63  actual 0.413  pred 0.553 -> 0.457
+level vs god 6   n   201  actual 0.408  pred 0.487 -> 0.360
+level vs god 7   n   240  actual 0.471  pred 0.465 -> 0.337
+level vs god 8   n    36  actual 0.556  pred 0.443 -> 0.304
+level vs god 9   n    79  actual 0.380  pred 0.420 -> 0.348
+level vs god A   n   288  actual 0.149  pred 0.357 -> 0.232
+level vs god H   n   151  actual 0.384  pred 0.428 -> 0.297
+up               n  1104  actual 0.257  pred 0.333 -> 0.253
+up vs god 0      n   118  actual 0.000  pred 0.086 -> 0.068
+up vs god 1      n    39  actual 0.077  pred 0.128 -> 0.101
+up vs god 2      n   100  actual 0.130  pred 0.212 -> 0.180
+up vs god 3      n   460  actual 0.396  pred 0.527 -> 0.408
+up vs god 5      n    79  actual 0.127  pred 0.179 -> 0.150
+up vs god 6      n    27  actual 0.259  pred 0.296 -> 0.261
+up vs god 7      n   121  actual 0.446  pred 0.360 -> 0.197
+up vs god 9      n    35  actual 0.057  pred 0.126 -> 0.107
+up vs god A      n    45  actual 0.022  pred 0.051 -> 0.039
+up vs god H      n    58  actual 0.155  pred 0.191 -> 0.150

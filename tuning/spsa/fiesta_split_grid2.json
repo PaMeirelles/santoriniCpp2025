@@ -1,0 +1,1 @@
+{"base": {"semi_trap_factor_up": 1, "semi_trap_factor_level": 1}, "u25l50": {"semi_trap_factor_up": 0.25, "semi_trap_factor_level": 0.5}, "u50l25": {"semi_trap_factor_up": 0.5, "semi_trap_factor_level": 0.25}, "u50l50": {"semi_trap_factor_up": 0.5, "semi_trap_factor_level": 0.5}}

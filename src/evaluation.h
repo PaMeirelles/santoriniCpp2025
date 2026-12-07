@@ -6,6 +6,7 @@
 #include <cmath> // Required for std::pow
 #include <string>
 #include <utility>
+#include <cstdio>
 #include "board.h"
 #include "constants.h"
 
@@ -59,6 +60,33 @@ inline std::array<double, 9> make_pan_drop_table() {
 }
 inline std::array<double, 9> PAN_DROP_TABLE = make_pan_drop_table();
 inline void rebuild_pan_drop_table() { PAN_DROP_TABLE = make_pan_drop_table(); }
+
+// Crimson: a worker whose only reachable neighbours (non-dome, at most one level up) are held by
+// enemy workers is "semi-trapped": the enemies are part of its wall and can often seal it. Its
+// score is multiplied by semi_trap_factor (1 = Fury 17.0.0; 0 = scored like a trapped worker).
+// An enemy the worker could move into (Apollo swap, Minotaur push) is not part of the wall.
+// Split by how easily the wall closes: semi_trap_factor_up when every blocking enemy stands one
+// level up (it steps away and builds there, leaving h+2), semi_trap_factor_level when some
+// blocking enemy stands level or below. A Hephaestus enemy on the same level counts as one up
+// below height 2 (his second build on the vacated square makes it h+2; it cannot be a dome).
+// An Atlas enemy counts as one up at any height (he domes the square he leaves).
+// "semi_trap_factor" sets both.
+#ifdef SEMI_TRAP_DEFAULT_OFF                    // Laber 18.0.1 target: no semi-trap discount
+inline double SEMI_TRAP_FACTOR_UP = 1.0;
+inline double SEMI_TRAP_FACTOR_LEVEL = 1.0;
+#else                                           // Fiesta 19.0.0 release: flat 0.5 for both wall types
+inline double SEMI_TRAP_FACTOR_UP = 0.5;
+inline double SEMI_TRAP_FACTOR_LEVEL = 0.5;
+#endif
+#ifdef CRIMSON_COUNT
+struct SemiTrapCounter {
+    long long workers = 0, trapped = 0, semi = 0;
+    ~SemiTrapCounter() {
+        std::fprintf(stderr, "crimson_count workers %lld trapped %lld semi %lld\n", workers, trapped, semi);
+    }
+};
+inline SemiTrapCounter SEMI_TRAP_COUNT;
+#endif
 
 // --- Parameters Struct (Unchanged) ---
 struct Parameters {
@@ -196,6 +224,11 @@ inline bool set_eval_param(const std::string& name, double value) {
         rebuild_pan_drop_table();
         return true;
     }
+    if (name == "semi_trap_factor" || name == "semi_trap_factor_up") SEMI_TRAP_FACTOR_UP = value;
+    if (name == "semi_trap_factor" || name == "semi_trap_factor_level") SEMI_TRAP_FACTOR_LEVEL = value;
+    if (name.rfind("semi_trap_factor", 0) == 0) {
+        return name == "semi_trap_factor" || name == "semi_trap_factor_up" || name == "semi_trap_factor_level";
+    }
     if (name == "centrality_gap") {
         PARAMS.centrality_gap = rounded;
     } else if (name == "h2_gap") {
@@ -226,6 +259,8 @@ inline std::string describe_eval_params() {
     out += "apollo_swap_waiting " + std::to_string(APOLLO_SWAP_WAITING) + newline;
     out += "pan_drop_mult " + std::to_string(PAN_DROP_MULT) + newline;
     out += "pan_drop_power " + std::to_string(PAN_DROP_POWER) + newline;
+    out += "semi_trap_factor_up " + std::to_string(SEMI_TRAP_FACTOR_UP) + newline;
+    out += "semi_trap_factor_level " + std::to_string(SEMI_TRAP_FACTOR_LEVEL) + newline;
     out += "centrality_gap " + std::to_string(PARAMS.centrality_gap) + newline;
     out += "h2_gap " + std::to_string(PARAMS.h2_gap) + newline;
     for (const auto& [param_name, member] : EVAL_DOUBLE_PARAMS) {
@@ -301,11 +336,39 @@ inline int score_position_impl(const Board& b, const Parameters& params) {
         // A worker is trapped when every neighbour is a dome or at least two levels above it.
         // Blocks never get lower, so neither kind of square can become reachable again.
         bool has_reachable_neighbor = false;
+        // Crimson: reachable neighbours that are empty or hold a friendly worker (not a wall),
+        // and those holding an enemy worker.
+        int open_reach = 0, enemy_reach = 0, enemy_up = 0;
+        const auto enemy_god = b.get_gods()[worker_idx < 2 ? 1 : 0];
+        const bool enemy_heph = enemy_god == Constants::God::HEPHAESTUS;
+        const bool enemy_atlas = enemy_god == Constants::God::ATLAS;
+        const bool enemy_side = worker_idx >= 2;
+        const auto own_god = b.get_gods()[worker_idx < 2 ? 0 : 1];
+        // Whether an enemy worker on reachable square n blocks this worker: old Apollo always
+        // swaps; new Apollo swaps only level or down; Minotaur pushes if the square behind is free.
+        const auto enemy_blocks = [&](sq_i n, int h) {
+            if (own_god == Constants::God::OLD_APOLLO) return false;
+            if (own_god == Constants::God::APOLLO) return h > height;
+            if (own_god == Constants::God::MINOTAUR) {
+                const int r = 2 * (n / 5) - square / 5, c = 2 * (n % 5) - square % 5;
+                if (r < 0 || r > 4 || c < 0 || c > 4) return true;
+                return !b.is_free(static_cast<sq_i>(5 * r + c));
+            }
+            return true;
+        };
         for (sq_i n : Constants::NEIGHBOURS[square]) {
             const int h = b.get_blocks()[n];
             if (h >= 4) continue;
-            if (h <= height + 1) has_reachable_neighbor = true;
-            if (b.get_workers_map()[n] != -1) continue;
+            const int occupant = b.get_workers_map()[n];
+            if (h <= height + 1) {
+                has_reachable_neighbor = true;
+                if (occupant != -1 && ((occupant >= 2) != enemy_side) && enemy_blocks(n, h)) {
+                    enemy_reach++;
+                    if (h == height + 1 || enemy_atlas || (enemy_heph && h == height && h <= 1)) enemy_up++;
+                }
+                else open_reach++;
+            }
+            if (occupant != -1) continue;
             if (h == height) same_h++;
             else if (h == height + 1) next_h++;
             else if (h == height - 1) prev_h++;
@@ -313,7 +376,15 @@ inline int score_position_impl(const Board& b, const Parameters& params) {
             if (h <= height - 2) drop_h++;
         }
 
+#ifdef CRIMSON_COUNT
+        SEMI_TRAP_COUNT.workers++;
+        if (!has_reachable_neighbor) SEMI_TRAP_COUNT.trapped++;
+#endif
         if (!has_reachable_neighbor) return 0;
+        const bool semi_trapped = open_reach == 0 && enemy_reach > 0;
+#ifdef CRIMSON_COUNT
+        if (semi_trapped) SEMI_TRAP_COUNT.semi++;
+#endif
 
         // Calculate support score using height-specific parameters
         double support = 0.0;
@@ -339,7 +410,12 @@ inline int score_position_impl(const Board& b, const Parameters& params) {
             pan_bonus[worker_idx] = static_cast<int>(support) - base_support;
         }
 
-        return p_score + h_score + static_cast<int>(support);
+        const int total = p_score + h_score + static_cast<int>(support);
+        if (semi_trapped) {
+            const double factor = enemy_up == enemy_reach ? SEMI_TRAP_FACTOR_UP : SEMI_TRAP_FACTOR_LEVEL;
+            if (factor != 1.0) return static_cast<int>(std::lround(factor * total));
+        }
+        return total;
     };
 
     // Gray (workers 0, 1) is to move when turn == 1.

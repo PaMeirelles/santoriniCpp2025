@@ -1,0 +1,6 @@
+positions 96846, live 2540 (2.62%)
+factor 1.00: all 0.54483 (refit 0.51493 @254)  live 0.43322 (refit-all-scale 0.37057)
+factor 0.75: all 0.54442 (refit 0.51427 @254)  live 0.41766 (refit-all-scale 0.34544)
+factor 0.50: all 0.54413 (refit 0.51393 @254)  live 0.40667 (refit-all-scale 0.33252)
+factor 0.25: all 0.54394 (refit 0.51384 @254)  live 0.39926 (refit-all-scale 0.32909)
+factor 0.00: all 0.54382 (refit 0.51395 @255)  live 0.39485 (refit-all-scale 0.33331)
