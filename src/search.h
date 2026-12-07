@@ -462,6 +462,10 @@ using LibertyHook = void (*)(const Board&, int depth, int beta, const std::optio
                              const std::vector<Moves::Move>& climbers, const std::vector<Moves::Move>& quiets,
                              size_t cut_index);
 inline LibertyHook LIBERTY_HOOK = nullptr;
+// Probe hook at every full-width node after the TT probe, before any move is searched.
+using LibertyNodeHook = void (*)(const Board&, int depth, int alpha, int beta, int ply,
+                                 const std::optional<Moves::Move>& tt_move, const KillerMoves& killers);
+inline LibertyNodeHook LIBERTY_NODE_HOOK = nullptr;
 
 inline void liberty_cut(int ordinal) {
     ++LIBERTY_STATS.cuts;
@@ -601,6 +605,7 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
     int original_alpha = alpha;
     RefutationMemory refuted;
     int searched_ordinal = 0;
+    if (LIBERTY_NODE_HOOK) LIBERTY_NODE_HOOK(search_info.board, depth, alpha, beta, ply, tt_move_opt, k_moves);
 
     if (tt_move_opt.has_value()) {
         const Moves::Move& move = *tt_move_opt;
