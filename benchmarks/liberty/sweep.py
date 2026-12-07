@@ -7,7 +7,7 @@ import math, os, random, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-EXE = os.path.join(HERE, "probe.exe")
+EXE = os.path.join(HERE, os.environ.get("LIBERTY_EXE", "probe.exe"))
 POS = [l.split() for l in open(os.path.join(HERE, "../nullmove/positions.txt"))]
 WORKERS = int(os.environ.get("LIBERTY_WORKERS", "12"))
 

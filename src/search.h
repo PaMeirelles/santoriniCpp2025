@@ -254,6 +254,10 @@ struct OrderWeights {
     double up_steps = 0, enemy_dist = 0;
     int eval_depth = 0;
     double eval_w = 0;
+    // merge: climbers and quiet moves share one ordered list (futility still skips only quiets);
+    // killer > 0: killers get this bonus on top of their fitted score instead of 700000-900000.
+    bool merge = false;
+    double killer = 0;
 };
 inline OrderWeights ORDER_W;
 
@@ -317,15 +321,19 @@ inline void score_moves(std::vector<Moves::Move> &moves, const Board& board, con
             return;
         }
         // --- Killer Move Heuristic (unchanged) ---
-        if (k1.has_value() && *k1==mv) {
+        const bool fitted_killer = ORDER_W.on && ORDER_W.killer > 0;
+        const bool is_killer = (k1.has_value() && *k1 == mv) || (k2.has_value() && *k2 == mv) || (k3.has_value() && *k3 == mv);
+        if (fitted_killer) {
+            // scored below with the fitted terms plus the killer bonus
+        } else if (k1.has_value() && *k1==mv) {
             mv.score = 900000;
             continue;
         }
-        if (k2.has_value() && *k2==mv) {
+        if (!fitted_killer && k2.has_value() && *k2==mv) {
             mv.score = 800000;
             continue;
         }
-        if (k3.has_value() && *k3==mv) {
+        if (!fitted_killer && k3.has_value() && *k3==mv) {
             mv.score = 700000;
             continue;
         }
@@ -381,7 +389,8 @@ inline void score_moves(std::vector<Moves::Move> &moves, const Board& board, con
         const sq_i to_h = board.get_blocks()[mv.to_sq];
         if (ORDER_W.on) {
             mv.score = mv.winning ? 650000
-                : liberty_order_score(mv, board, ally, enemy_1, enemy_2, HEIGHT_SCORING[from_h][to_h], current_block_score);
+                : liberty_order_score(mv, board, ally, enemy_1, enemy_2, HEIGHT_SCORING[from_h][to_h], current_block_score)
+                  + (fitted_killer && is_killer ? static_cast<int>(ORDER_W.killer) : 0);
             continue;
         }
         mv.score = HEIGHT_SCORING[from_h][to_h] * 800 +
@@ -423,6 +432,8 @@ inline bool set_search_param(const std::string& name, double value) {
     else if (name == "liberty_order") ORDER_W.on = v != 0;
     else if (name == "liberty_eval_depth") ORDER_W.eval_depth = v;
     else if (name == "liberty_eval_w") ORDER_W.eval_w = value;
+    else if (name == "liberty_merge") ORDER_W.merge = v != 0;
+    else if (name == "liberty_w_killer") ORDER_W.killer = value;
     else if (name.rfind("liberty_w_", 0) == 0) {
         const std::string f = name.substr(10);
         double* slot = f == "hs" ? &ORDER_W.hs : f == "block" ? &ORDER_W.block : f == "dn" ? &ORDER_W.dn
@@ -740,6 +751,12 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
     }
     int move_count = 0;
     auto climber_moves = search_info.board.generate_climber_moves();
+    const bool merged = ORDER_W.on && ORDER_W.merge;
+    std::vector<Moves::Move> merged_climbers;
+    if (merged) {
+        for (auto& m : climber_moves) m.climber = true;
+        merged_climbers.swap(climber_moves);
+    }
     score_moves(climber_moves, search_info.board, k_moves, ply);
     liberty_eval_order(climber_moves, search_info.board, depth);
 
@@ -793,6 +810,7 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
     }
 
     auto quiet_moves = search_info.board.generate_quiet_moves();
+    if (merged) quiet_moves.insert(quiet_moves.end(), merged_climbers.begin(), merged_climbers.end());
 
     if (best_move == nullptr && climber_moves.empty() && quiet_moves.empty()) {
         return -MATE + ply;
@@ -816,7 +834,8 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
         if (can_prune) {
             const int margin = FUTILITY_BASE_MARGIN + (FUTILITY_DEPTH_MARGIN * depth * depth);
             if (static_eval + margin <= alpha) {
-                break; // Exit the quiet move loop
+                if (!merged) break; // Exit the quiet move loop
+                if (!move.climber) continue;
             }
         }
 
