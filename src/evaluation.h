@@ -71,8 +71,13 @@ inline void rebuild_pan_drop_table() { PAN_DROP_TABLE = make_pan_drop_table(); }
 // below height 2 (his second build on the vacated square makes it h+2; it cannot be a dome).
 // An Atlas enemy counts as one up at any height (he domes the square he leaves).
 // "semi_trap_factor" sets both.
+#ifdef SEMI_TRAP_DEFAULT_OFF                    // Laber 18.0.1 target: no semi-trap discount
 inline double SEMI_TRAP_FACTOR_UP = 1.0;
 inline double SEMI_TRAP_FACTOR_LEVEL = 1.0;
+#else                                           // Fiesta 19.0.0 release: flat 0.5 for both wall types
+inline double SEMI_TRAP_FACTOR_UP = 0.5;
+inline double SEMI_TRAP_FACTOR_LEVEL = 0.5;
+#endif
 #ifdef CRIMSON_COUNT
 struct SemiTrapCounter {
     long long workers = 0, trapped = 0, semi = 0;
