@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXE = os.path.join(HERE, "probe3.exe")
 POS = [l.split() for l in open(os.path.join(HERE, "pos600_budget.txt"))]
-WORKERS = int(os.environ.get("LIBERTY_WORKERS", "4"))
+WORKERS = int(os.environ.get("LIBERTY_WORKERS", "6"))
 OUT = os.path.join(HERE, "results", "budget")
 
 FEATS = dict(hs=425, block=117, dn=295, fh=-33, th=478, nb_h=377, bh=-149, dome=-978, extra=200,
