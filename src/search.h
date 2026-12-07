@@ -10,6 +10,8 @@
 #include <algorithm>
 #include <set>
 #include <cmath>
+#include <string>
+#include <array>
 
 #include "board.h"
 #include "moves.h"
@@ -319,6 +321,154 @@ inline void score_moves(std::vector<Moves::Move> &moves, const Board& board, con
     }
 }
 
+// Liberty: node-local refutation memory. When a move fails to raise alpha, the siblings not yet
+// tried that share its features are pushed down: same worker and destination (ft), same
+// destination with either worker (to), same worker (from), same build square (build). Weights
+// are in move-ordering score units (one HEIGHT_SCORING step is 800). All zero = Fiesta ordering.
+// independent: count every searched move, failed or not (a diversity order, not a result order).
+// margin: count a failure only when the move scored at most alpha - margin.
+// climbers: also reorder the climber loop (the quiet loop always reorders).
+struct LibertyParams {
+    int ft = 0;
+    int to = 0;
+    int from = 0;
+    int build = 0;
+    int margin = 0;
+    bool independent = false;
+    bool climbers = true;
+    bool stats = false;   // probe: remember failures without reordering, measure the premise
+    bool enabled() const { return ft != 0 || to != 0 || from != 0 || build != 0; }
+};
+inline LibertyParams LIBERTY;
+
+inline bool set_search_param(const std::string& name, double value) {
+    const int v = static_cast<int>(std::lround(value));
+    if (name == "liberty_ft") LIBERTY.ft = v;
+    else if (name == "liberty_to") LIBERTY.to = v;
+    else if (name == "liberty_from") LIBERTY.from = v;
+    else if (name == "liberty_build") LIBERTY.build = v;
+    else if (name == "liberty_margin") LIBERTY.margin = v;
+    else if (name == "liberty_independent") LIBERTY.independent = v != 0;
+    else if (name == "liberty_climbers") LIBERTY.climbers = v != 0;
+    else if (name == "liberty_stats") LIBERTY.stats = v != 0;
+    else return false;
+    return true;
+}
+
+// Probe counters: the ordinal (1 = first searched move, TT move included) of each beta cutoff
+// in a full-width node, and how many moves the memory reordered.
+struct LibertyStats {
+    std::array<std::int64_t, 65> cut_at{};
+    std::int64_t cuts = 0;
+    std::int64_t cut_ordinal_sum = 0;
+    std::int64_t reorders = 0;
+    // Premise, at quiet-loop cutoffs after at least one failed sibling: for each feature
+    // (ft, to, from, build), how often the cutoff move shares it with a failed sibling, and the
+    // expected count if the cutoff move were a random pick among the moves still untried.
+    std::int64_t premise_nodes = 0;
+    std::array<std::int64_t, 4> premise_cut{};
+    std::array<double, 4> premise_chance{};
+    // Every move searched after a failed sibling: [feature][shares?] tried count and cutoffs.
+    std::array<std::array<std::int64_t, 2>, 4> tried{};
+    std::array<std::array<std::int64_t, 2>, 4> tried_cut{};
+    void clear() { *this = LibertyStats{}; }
+};
+inline LibertyStats LIBERTY_STATS;
+
+struct RefutationMemory {
+    std::array<std::array<std::uint8_t, 25>, 2> ft{};
+    std::array<std::uint8_t, 25> to{};
+    std::array<std::uint8_t, 2> from{};
+    std::array<std::uint8_t, 25> build{};
+    bool active = false;
+
+    static int slot(const Board& board, const Moves::Move& m) {
+        return board.get_workers_map()[m.from_sq] & 1;
+    }
+    void record(const Board& board, const Moves::Move& m) {
+        const int s = slot(board, m);
+        ++ft[s][m.to_sq];
+        ++to[m.to_sq];
+        ++from[s];
+        ++build[m.build_sq];
+        if (m.extra_build_sq.has_value() && *m.extra_build_sq != m.build_sq) ++build[*m.extra_build_sq];
+        active = true;
+    }
+    unsigned shares(const Board& board, const Moves::Move& m) const {
+        const int s = slot(board, m);
+        bool b = build[m.build_sq] > 0;
+        if (m.extra_build_sq.has_value() && *m.extra_build_sq != m.build_sq) b = b || build[*m.extra_build_sq] > 0;
+        return (ft[s][m.to_sq] > 0 ? 1u : 0u) | (to[m.to_sq] > 0 ? 2u : 0u) | (from[s] > 0 ? 4u : 0u) | (b ? 8u : 0u);
+    }
+    int penalty(const Board& board, const Moves::Move& m) const {
+        const int s = slot(board, m);
+        int b = build[m.build_sq];
+        if (m.extra_build_sq.has_value() && *m.extra_build_sq != m.build_sq) b = std::max<int>(b, build[*m.extra_build_sq]);
+        return LIBERTY.ft * ft[s][m.to_sq] + LIBERTY.to * to[m.to_sq] + LIBERTY.from * from[s] +
+               LIBERTY.build * b;
+    }
+};
+
+// Pick the best remaining move by score minus the memory's penalty. stable: rotate it into place
+// (keeps the rest in their sorted order, as the quiet loop expects); otherwise swap like pick_move.
+inline void liberty_pick(std::vector<Moves::Move>& moves, size_t start, const RefutationMemory& mem,
+                         const Board& board, bool stable) {
+    size_t best = start;
+    int best_score = moves[start].score - mem.penalty(board, moves[start]);
+    for (size_t i = start + 1; i < moves.size(); ++i) {
+        const int s = moves[i].score - mem.penalty(board, moves[i]);
+        if (s > best_score) { best = i; best_score = s; }
+    }
+    if (best == start) return;
+    ++LIBERTY_STATS.reorders;
+    if (stable) std::rotate(moves.begin() + start, moves.begin() + best, moves.begin() + best + 1);
+    else std::swap(moves[start], moves[best]);
+}
+
+inline void liberty_premise(const RefutationMemory& mem, const Board& board,
+                            const std::vector<Moves::Move>& moves, size_t cut_index) {
+    if (!LIBERTY.stats || !mem.active) return;
+    std::array<int, 4> hits{};
+    for (size_t i = cut_index; i < moves.size(); ++i) {
+        const unsigned f = mem.shares(board, moves[i]);
+        for (int k = 0; k < 4; ++k) hits[k] += (f >> k) & 1;
+    }
+    const unsigned fc = mem.shares(board, moves[cut_index]);
+    ++LIBERTY_STATS.premise_nodes;
+    for (int k = 0; k < 4; ++k) {
+        LIBERTY_STATS.premise_cut[k] += (fc >> k) & 1;
+        LIBERTY_STATS.premise_chance[k] += double(hits[k]) / double(moves.size() - cut_index);
+    }
+}
+
+inline void liberty_tried(const RefutationMemory& mem, const Board& board, const Moves::Move& m, bool cut) {
+    if (!LIBERTY.stats || !mem.active) return;
+    const unsigned f = mem.shares(board, m);
+    for (int k = 0; k < 4; ++k) {
+        const int sh = (f >> k) & 1;
+        ++LIBERTY_STATS.tried[k][sh];
+        LIBERTY_STATS.tried_cut[k][sh] += cut;
+    }
+}
+
+inline void liberty_note(RefutationMemory& mem, const Board& board, const Moves::Move& m, int score, int alpha) {
+    if (!LIBERTY.enabled() && !LIBERTY.stats) return;
+    if (LIBERTY.independent || score <= alpha - LIBERTY.margin) mem.record(board, m);
+}
+
+// Probe hook: called at a quiet-loop cutoff that came after at least one failed sibling, with the
+// node's TT move, climbers (all searched) and sorted quiet moves (the cutoff is quiet[cut_index]).
+using LibertyHook = void (*)(const Board&, int depth, int beta, const std::optional<Moves::Move>& tt_move,
+                             const std::vector<Moves::Move>& climbers, const std::vector<Moves::Move>& quiets,
+                             size_t cut_index);
+inline LibertyHook LIBERTY_HOOK = nullptr;
+
+inline void liberty_cut(int ordinal) {
+    ++LIBERTY_STATS.cuts;
+    LIBERTY_STATS.cut_ordinal_sum += ordinal;
+    ++LIBERTY_STATS.cut_at[std::min(ordinal, 64)];
+}
+
 inline void pick_move(std::vector<Moves::Move>& moves, size_t start_index) {
     size_t best_idx = start_index;
     int best_score = moves[best_idx].score;
@@ -449,6 +599,8 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
     int max_score = -MATE * 100;
     std::unique_ptr<Moves::Move> best_move = nullptr;
     int original_alpha = alpha;
+    RefutationMemory refuted;
+    int searched_ordinal = 0;
 
     if (tt_move_opt.has_value()) {
         const Moves::Move& move = *tt_move_opt;
@@ -467,12 +619,15 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
                 search_info.bestMove = nullptr;
                 return 0;
             }
+            ++searched_ordinal;
+            liberty_note(refuted, search_info.board, move, curr_score, alpha);
 
             if (curr_score > max_score) {
                 max_score = curr_score;
                 best_move = std::make_unique<Moves::Move>(move);
                 if (max_score > alpha) {
                     if (max_score >= beta) {
+                        liberty_cut(searched_ordinal);
                         search_info.bestMove = std::move(best_move);
                         tt.store(search_info.board, *search_info.bestMove, beta, depth, 'B', ply);
                         return beta;
@@ -488,7 +643,8 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
 
     for (size_t i = 0; i < climber_moves.size(); ++i) {
         move_count++;
-        pick_move(climber_moves, i);
+        if (refuted.active && LIBERTY.climbers && LIBERTY.enabled()) liberty_pick(climber_moves, i, refuted, search_info.board, false);
+        else pick_move(climber_moves, i);
         auto& move = climber_moves[i];
 
         if (tt_move_opt.has_value() && move == *tt_move_opt) {
@@ -515,12 +671,16 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
             search_info.bestMove = nullptr;
             return 0;
         }
+        ++searched_ordinal;
+        liberty_tried(refuted, search_info.board, move, curr_score >= beta);
+        liberty_note(refuted, search_info.board, move, curr_score, alpha);
 
         if (curr_score > max_score) {
             max_score = curr_score;
             best_move = std::make_unique<Moves::Move>(move);
             if (max_score > alpha) {
                 if (max_score >= beta) {
+                    liberty_cut(searched_ordinal);
                     search_info.bestMove = std::move(best_move);
                     tt.store(search_info.board, *search_info.bestMove, beta, depth, 'B', ply);
                     return beta;
@@ -547,7 +707,9 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
         static_eval = evaluate(search_info.board);
     }
 
-    for (auto & move : quiet_moves) {
+    for (size_t qi = 0; qi < quiet_moves.size(); ++qi) {
+        if (refuted.active && LIBERTY.enabled()) liberty_pick(quiet_moves, qi, refuted, search_info.board, true);
+        auto& move = quiet_moves[qi];
         if (can_prune) {
             const int margin = FUTILITY_BASE_MARGIN + (FUTILITY_DEPTH_MARGIN * depth * depth);
             if (static_eval + margin <= alpha) {
@@ -580,12 +742,18 @@ inline int search(SearchInfo& search_info, int depth, int ply, int alpha, int be
             search_info.bestMove = nullptr;
             return 0;
         }
+        ++searched_ordinal;
+        liberty_tried(refuted, search_info.board, move, curr_score >= beta);
+        liberty_note(refuted, search_info.board, move, curr_score, alpha);
 
         if (curr_score > max_score) {
             max_score = curr_score;
             best_move = std::make_unique<Moves::Move>(move);
             if (max_score > alpha) {
                 if (max_score >= beta) {
+                    liberty_cut(searched_ordinal);
+                    liberty_premise(refuted, search_info.board, quiet_moves, qi);
+                    if (LIBERTY_HOOK && refuted.active) LIBERTY_HOOK(search_info.board, depth, beta, tt_move_opt, climber_moves, quiet_moves, qi);
                     k_moves.add(ply, move);
                     search_info.bestMove = std::move(best_move);
                     tt.store(search_info.board, *search_info.bestMove, beta, depth, 'B', ply);
