@@ -3,3 +3,4 @@ results/nodes_*
 results/fit_w.npz
 n_test.jsonl
 lab_test.jsonl
+results/budget/*.tmp

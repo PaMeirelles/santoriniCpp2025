@@ -117,7 +117,7 @@ int main(int argc, char** argv) {
             return 2;
         }
     }
-    if (mode != "search" && mode != "premise" && mode != "label" && mode != "nodes") return 1;
+    if (mode != "search" && mode != "budget" && mode != "premise" && mode != "label" && mode != "nodes") return 1;
     if (mode == "nodes") {
         LIBERTY_NODE_HOOK = node_hook;
         label_tt = new TranspositionTable(1 << 16);
@@ -137,13 +137,16 @@ int main(int argc, char** argv) {
     if (mode == "premise") LIBERTY.stats = true;
     TranspositionTable table;
     std::string position;
-    while (std::cin >> position) {
+    std::int64_t budget = 0;
+    while (mode == "budget" ? bool(std::cin >> budget >> position) : bool(std::cin >> position)) {
         Board board(position);
         ++root_id;
         table.clear();
         LIBERTY_STATS.clear();
         const auto start = Clock::now();
-        auto result = get_best_move(board, 3600000, table, depth);
+        auto result = mode == "budget"
+            ? get_best_move(board, 3600000, table, std::nullopt, budget)
+            : get_best_move(board, 3600000, table, depth);
         const auto us = std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - start).count();
         std::cout << result.completed_depth << ' ' << result.score << ' ' << result.total_nodes << ' '
                   << (result.best_move ? result.best_move->to_text(board) : "none") << ' '
