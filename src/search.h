@@ -252,6 +252,7 @@ struct OrderWeights {
     double hs = 800, block = 0, dn = 0, fh = 0, th = 0, nb_h = 0, bh = 0, dome = 0, extra = 0;
     double give_climb = 0, give_win = 0, dome_block = 0, b_near_ally = 0, b_near_enemy = 0;
     double up_steps = 0, enemy_dist = 0;
+    double wall_climb_h0 = 0, wall_climb_h1 = 0, wall_threat2 = 0;   // walling enemy climbs / two-step threats
     int eval_depth = 0;
     double eval_w = 0;
     // merge: climbers and quiet moves share one ordered list (futility still skips only quiets);
@@ -279,6 +280,22 @@ inline int liberty_order_score(const Moves::Move& mv, const Board& board, int al
         return int(h[s]);
     };
     int give_climb = 0, give_win = 0, dome_block = 0, near_enemy = 0, enemy_dist = 4;
+    const bool W_WALLS = ORDER_W.wall_climb_h0 != 0 || ORDER_W.wall_climb_h1 != 0;
+    int wall_h0 = 0, wall_h1 = 0, wall_t2 = 0;
+    if (ORDER_W.wall_threat2 != 0) {
+        // two-step threat walled: an h3 next to a free h2 that an enemy on h1+ can step onto gets domed
+        for (int s : {int(mv.build_sq), extra_sq}) {
+            if (s < 0 || h[s] != 3 || after(s) != 4) continue;
+            const auto& nbs = Constants::NEIGHBOURS[s];
+            bool hit = false;
+            for (size_t k = 0; k < nbs.count && !hit; ++k) {
+                const int t = nbs.neighbours[k];
+                if (h[t] != 2 || t == w[0] || t == w[1] || t == w[2] || t == w[3]) continue;
+                for (int e : enemies) if (adj_ok(e, t) && h[e] >= 1) { hit = true; break; }
+            }
+            wall_t2 += hit;
+        }
+    }
     for (int e : enemies) {
         if (adj_ok(e, mv.build_sq)) {
             ++near_enemy;
@@ -288,6 +305,14 @@ inline int liberty_order_score(const Moves::Move& mv, const Board& board, int al
             if (s < 0 || !adj_ok(e, s) || h[e] != 2) continue;
             if (after(s) == 3) ++give_win;
             else if (h[s] == 3 && after(s) == 4) ++dome_block;
+        }
+        if (W_WALLS) {
+            for (int s : {int(mv.build_sq), extra_sq}) {
+                if (s < 0 || !adj_ok(e, s)) continue;
+                // an up-step taken from the enemy: the square was enemy height + 1, now 2+ above or domed
+                if (h[e] == 0 && h[s] == 1 && after(s) >= 2) ++wall_h0;
+                if (h[e] == 1 && h[s] == 2 && after(s) >= 3) ++wall_h1;
+            }
         }
         const int dx = std::abs(e % 5 - mv.to_sq % 5), dy = std::abs(e / 5 - mv.to_sq / 5);
         enemy_dist = std::min(enemy_dist, std::max(dx, dy));
@@ -307,7 +332,8 @@ inline int liberty_order_score(const Moves::Move& mv, const Board& board, int al
                      W.nb_h * nb_h + W.bh * bh + W.dome * mv.dome + W.extra * has_extra +
                      W.give_climb * give_climb + W.give_win * give_win + W.dome_block * dome_block +
                      W.b_near_ally * adj_ok(ally_sq, mv.build_sq) + W.b_near_enemy * near_enemy +
-                     W.up_steps * up_steps + W.enemy_dist * enemy_dist;
+                     W.up_steps * up_steps + W.enemy_dist * enemy_dist +
+                     W.wall_climb_h0 * wall_h0 + W.wall_climb_h1 * wall_h1 + W.wall_threat2 * wall_t2;
     return static_cast<int>(std::lround(std::clamp(s, -600000.0, 600000.0)));
 }
 
@@ -445,7 +471,10 @@ inline bool set_search_param(const std::string& name, double value) {
             : f == "give_climb" ? &ORDER_W.give_climb : f == "give_win" ? &ORDER_W.give_win
             : f == "dome_block" ? &ORDER_W.dome_block : f == "b_near_ally" ? &ORDER_W.b_near_ally
             : f == "b_near_enemy" ? &ORDER_W.b_near_enemy : f == "up_steps" ? &ORDER_W.up_steps
-            : f == "enemy_dist" ? &ORDER_W.enemy_dist : nullptr;
+            : f == "enemy_dist" ? &ORDER_W.enemy_dist
+            : f == "wall_climb_h0" ? &ORDER_W.wall_climb_h0
+            : f == "wall_climb_h1" ? &ORDER_W.wall_climb_h1
+            : f == "wall_threat2" ? &ORDER_W.wall_threat2 : nullptr;
         if (!slot) return false;
         *slot = value;
     }

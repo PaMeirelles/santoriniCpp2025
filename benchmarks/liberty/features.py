@@ -69,17 +69,24 @@ def feats(h, own, opp, m):
     build_near_ally = sum(1 for a in ally if ADJ[a][bsq])
     enemy_dist = min(max(abs(to % 5 - e % 5), abs(to // 5 - e // 5)) for e in opp)
     up_steps_after = sum(1 for s in NB[to] if s not in occ_after and h2[s] - th == 1 and h2[s] < 4)
+    # walling: a build that takes an up-step away from an enemy (square was enemy height + 1, now 2+ above or domed)
+    wall_climb_h0 = sum(1 for e in opp for s in builds if ADJ[e][s] and h[e] == 0 and h[s] == 1 and h2[s] >= 2)
+    wall_climb_h1 = sum(1 for e in opp for s in builds if ADJ[e][s] and h[e] == 1 and h[s] == 2 and h2[s] >= 3)
+    # two-step threat walled: an h3 next to a free h2 that an enemy on h1+ can step onto gets domed
+    wall_threat2 = sum(1 for s in builds if h[s] == 3 and h2[s] == 4 and any(
+        h[t] == 2 and t not in occ_before and any(ADJ[e][t] and h[e] >= 1 for e in opp) for t in NB[s]))
     f = [score / 800.0 if not killer else 0.0, float(killer), float(kind == 1), hs, block / 10.0, dn / 10.0,
          fh, th, th - fh, bh, nb_h, float(dome), float(ex >= 0),
          gives_enemy_climb, gives_enemy_win, dome_enemy_win,
          own_t_after - own_t_before, own_t_after, opp_t_after - opp_t_before, opp_t_after, float(opp_t_before > 0),
          my_mob - my_mob0, op_mob - op_mob0, op_mob, build_near_enemy, build_near_ally, enemy_dist,
-         up_steps_after, float(fr2 >= 0)]
+         up_steps_after, float(fr2 >= 0), wall_climb_h0, wall_climb_h1, wall_threat2]
     return f
 
 NAMES = ["base", "killer", "climber", "hs", "block", "dn", "fh", "th", "dh", "bh", "nb_h", "dome", "extra",
          "give_climb", "give_win", "dome_block", "own_t_d", "own_t", "opp_t_d", "opp_t", "opp_threat_before",
-         "my_mob_d", "op_mob_d", "op_mob", "b_near_enemy", "b_near_ally", "enemy_dist", "up_steps", "hermes2"]
+         "my_mob_d", "op_mob_d", "op_mob", "b_near_enemy", "b_near_ally", "enemy_dist", "up_steps", "hermes2",
+         "wall_climb_h0", "wall_climb_h1", "wall_threat2"]
 
 if __name__ == "__main__":
     src, out = sys.argv[1], sys.argv[2]
