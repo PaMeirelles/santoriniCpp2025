@@ -84,9 +84,9 @@ inline double SEMI_TRAP_FACTOR_LEVEL = 0.5;
 // further one; *_stm when Athena is to move, *_wait when she is waiting. Per-square bonus: first =
 // more ("athena_climb_stm" / "_wait" set both, "athena_climb" all four); can-climb flag: more = 0.
 // athena_ban: points for the side to move while Athena's ban is up (she just climbed, so it cannot
-// move up this turn). All 0 = Fiesta 19.0.0.
-inline double ATHENA_CLIMB_FIRST_STM = 0.0, ATHENA_CLIMB_FIRST_WAIT = 0.0;
-inline double ATHENA_CLIMB_MORE_STM = 0.0, ATHENA_CLIMB_MORE_WAIT = 0.0;
+// move up this turn). All 0 = Wit 20.4.1 (Fiesta 19.0.0 eval).
+inline double ATHENA_CLIMB_FIRST_STM = 50.0, ATHENA_CLIMB_FIRST_WAIT = 50.0;   // Paladini 21.0.0 Widowmaker: 50 per climb square
+inline double ATHENA_CLIMB_MORE_STM = 50.0, ATHENA_CLIMB_MORE_WAIT = 50.0;     // (athena_climb 0 = Wit 20.4.1)
 inline double ATHENA_BAN = 0.0;
 
 #ifdef CRIMSON_COUNT
