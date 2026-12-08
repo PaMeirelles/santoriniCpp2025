@@ -13,8 +13,9 @@ present = sorted(set(g.tolist()))
 COMMON = ["block", "dn", "nb_h", "give_climb", "give_win", "dome_block", "b_near_ally", "up_steps",
           "wall_climb_h0", "wall_climb_h1"]
 cells = {f"ht_{a}{b}": ((fh == a) & (th == b)).astype(float) for a in range(4) for b in range(4) if (a, b) != (0, 0)}
-pw = {f"power_{k}": power * (g == k) for k in present if (power * (g == k)).any()}
-dist = {"none": {}, "shared": {"dc_all": D}, "per_god": {f"dc_{k}": D * (g == k) for k in present}}
+DROP_POWER = {10}   # new Apollo swap: fitted ~0 (user 2026-12-07: drop it)
+pw = {f"power_{k}": power * (g == k) for k in present if k not in DROP_POWER and (power * (g == k)).any()}
+dist = {"none": {}, "shared": {"dc_all": D}}   # per-god split dropped: worse held-out on game positions
 out = {}
 for tag, dc in dist.items():
     cs = {**cols(COMMON), **cells, **pw, **dc}
