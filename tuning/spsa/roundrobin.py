@@ -97,6 +97,7 @@ def main() -> None:
     ap.add_argument("--config", default=str(Path(__file__).resolve().parent / "gambit1.json"),
                     help="SPSA config to take engine, positions and budget from")
     ap.add_argument("--per-matchup", type=int, default=2, help="starts per god matchup")
+    ap.add_argument("--gods", default="", help="only matchups with one of these god characters (e.g. 2 = Athena)")
     ap.add_argument("--run", required=True)
     ap.add_argument("--workers", type=int, default=10)
     ap.add_argument("--seed", type=int, default=11)
@@ -137,22 +138,24 @@ def main() -> None:
     exe_sha = sha256(engine)
     by_matchup: dict[str, list[str]] = {}
     for s in load_starts(cfg, args.seed):   # shuffled by seed
+        if args.gods and not set(s[51:53]) & set(args.gods):
+            continue
         by_matchup.setdefault(s[51:53], []).append(s)
     # Round by round (one start from every matchup, then the next), so any prefix of the run
     # covers the matchups evenly.
-    starts = [by_matchup[m][i] for i in range(args.per_matchup) for m in sorted(by_matchup)]
+    starts = [by_matchup[m][i] for i in range(args.per_matchup) for m in sorted(by_matchup) if i < len(by_matchup[m])]
     pairings = list(itertools.combinations(args.values, 2))
     n_pairs = len(starts) * len(pairings)
 
     run.mkdir(parents=True, exist_ok=True)
-    meta = {"param": args.param, "values": args.values, "seed": args.seed, "per_matchup": args.per_matchup,
+    meta = {"param": args.param, "values": args.values, "seed": args.seed, "per_matchup": args.per_matchup, "gods": args.gods,
             "starts": len(starts), "sha256": exe_sha, "config": cfg, "clock": args.clock}
     if args.clock:
         settings = {"clock_s": args.clock}
     meta_path = run / "meta.json"
     if meta_path.exists():
         old = json.loads(meta_path.read_text(encoding="utf-8"))
-        if any(old.get(x) != meta[x] for x in ("param", "values", "seed", "per_matchup", "sha256", "clock")):
+        if any(old.get(x) != meta[x] for x in ("param", "values", "seed", "per_matchup", "sha256", "clock", "gods")):
             raise SystemExit(f"{run} was started with other settings or another exe; use another --run")
     else:
         meta_path.write_text(json.dumps(meta, indent=1), encoding="utf-8")
