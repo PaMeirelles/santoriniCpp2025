@@ -1,7 +1,7 @@
 """Sweeps-only report for a round robin: a start pair counts only when one setting won it with both
 colours; split pairs are dropped. Per pairing: sweeps won-lost,
 sweep share with a 90% Wilson interval, and a one-sided sign-test p-value for the later setting.
-Usage: python sweeps_report.py RUN [RUN ...]"""
+Usage: python sweeps_report.py RUN [RUN ...] [--only s1,s2]  (--only: pairings between these settings only)"""
 import json
 import math
 import sys
@@ -26,6 +26,9 @@ def sign_p(w, n):
 
 def main():
     args = sys.argv[1:]
+    only = None
+    if "--only" in args:
+        i = args.index("--only"); only = set(args[i + 1].split(",")); del args[i:i + 2]
 
     sw = defaultdict(lambda: [0, 0])     # (a, b) -> [a sweeps, b sweeps]
     splits = defaultdict(int)
@@ -37,7 +40,7 @@ def main():
                 continue
             r = json.loads(line)
             key = (r["start"], r["a"], r["b"])
-            if key in seen:
+            if key in seen or (only and not {r["a"], r["b"]} <= only):
                 continue
             seen.add(key)
             total += 1
