@@ -253,6 +253,10 @@ struct OrderWeights {
     double give_climb = 0, give_win = 0, dome_block = 0, b_near_ally = 0, b_near_enemy = 0;
     double up_steps = 0, enemy_dist = 0;
     double wall_climb_h0 = 0, wall_climb_h1 = 0, wall_threat2 = 0;   // walling enemy climbs / two-step threats
+    double ht[4][4] = {};      // height table: from height x to height (replaces hs/fh/th when those are 0)
+    double dc[12] = {};        // per mover god: change in distance to the nearest enemy (to minus from)
+    double power[12] = {};     // per mover god: the move uses the god's power (extra build, Atlas dome,
+                               // swap/push, Artemis/old Hermes double move, Hermes second walk)
     int eval_depth = 0;
     double eval_w = 0;
     // merge: climbers and quiet moves share one ordered list (futility still skips only quiets);
@@ -279,7 +283,7 @@ inline int liberty_order_score(const Moves::Move& mv, const Board& board, int al
         if (s == extra_sq) return std::min(4, h[s] + 1);
         return int(h[s]);
     };
-    int give_climb = 0, give_win = 0, dome_block = 0, near_enemy = 0, enemy_dist = 4;
+    int give_climb = 0, give_win = 0, dome_block = 0, near_enemy = 0, enemy_dist = 4, enemy_dist_before = 4;
     const bool W_WALLS = ORDER_W.wall_climb_h0 != 0 || ORDER_W.wall_climb_h1 != 0;
     int wall_h0 = 0, wall_h1 = 0, wall_t2 = 0;
     if (ORDER_W.wall_threat2 != 0) {
@@ -316,6 +320,8 @@ inline int liberty_order_score(const Moves::Move& mv, const Board& board, int al
         }
         const int dx = std::abs(e % 5 - mv.to_sq % 5), dy = std::abs(e / 5 - mv.to_sq / 5);
         enemy_dist = std::min(enemy_dist, std::max(dx, dy));
+        const int fx = std::abs(e % 5 - mv.from_sq % 5), fy = std::abs(e / 5 - mv.from_sq / 5);
+        enemy_dist_before = std::min(enemy_dist_before, std::max(fx, fy));
     }
     const int ally_sq = w[ally];
     int up_steps = 0;
@@ -327,13 +333,26 @@ inline int liberty_order_score(const Moves::Move& mv, const Board& board, int al
         if (hs2 < 4 && hs2 - th == 1) ++up_steps;
     }
     const double dn = Constants::DOUBLE_NEIGHBORS[mv.to_sq] - Constants::DOUBLE_NEIGHBORS[mv.from_sq];
+    const int gi = static_cast<int>(mv.god);
+    bool power_used = false;
+    switch (mv.god) {
+        case Constants::God::DEMETER: case Constants::God::HEPHAESTUS: case Constants::God::PROMETHEUS:
+            power_used = has_extra; break;
+        case Constants::God::ATLAS: power_used = mv.dome; break;
+        case Constants::God::OLD_APOLLO: case Constants::God::APOLLO: case Constants::God::MINOTAUR:
+            power_used = mv.to_sq == enemies[0] || mv.to_sq == enemies[1]; break;
+        case Constants::God::ARTEMIS: case Constants::God::OLD_HERMES: power_used = !adj_ok(mv.from_sq, mv.to_sq); break;
+        case Constants::God::HERMES: power_used = mv.from2 >= 0; break;
+        default: break;
+    }
     const auto& W = ORDER_W;
     const double s = W.hs * hs + W.block * block_score / 10.0 + W.dn * dn / 10.0 + W.fh * fh + W.th * th +
                      W.nb_h * nb_h + W.bh * bh + W.dome * mv.dome + W.extra * has_extra +
                      W.give_climb * give_climb + W.give_win * give_win + W.dome_block * dome_block +
                      W.b_near_ally * adj_ok(ally_sq, mv.build_sq) + W.b_near_enemy * near_enemy +
                      W.up_steps * up_steps + W.enemy_dist * enemy_dist +
-                     W.wall_climb_h0 * wall_h0 + W.wall_climb_h1 * wall_h1 + W.wall_threat2 * wall_t2;
+                     W.wall_climb_h0 * wall_h0 + W.wall_climb_h1 * wall_h1 + W.wall_threat2 * wall_t2 +
+                     W.ht[fh][th] + W.dc[gi] * (enemy_dist - enemy_dist_before) + W.power[gi] * power_used;
     return static_cast<int>(std::lround(std::clamp(s, -600000.0, 600000.0)));
 }
 
@@ -475,6 +494,16 @@ inline bool set_search_param(const std::string& name, double value) {
             : f == "wall_climb_h0" ? &ORDER_W.wall_climb_h0
             : f == "wall_climb_h1" ? &ORDER_W.wall_climb_h1
             : f == "wall_threat2" ? &ORDER_W.wall_threat2 : nullptr;
+        if (!slot && f.size() == 5 && f.rfind("ht_", 0) == 0 && f[3] >= '0' && f[3] <= '3' && f[4] >= '0' && f[4] <= '3')
+            slot = &ORDER_W.ht[f[3] - '0'][f[4] - '0'];
+        for (const char* pre : {"dc_", "power_"}) {
+            const std::string p = pre;
+            if (!slot && f.rfind(p, 0) == 0 && f.size() > p.size()) {
+                const int k = std::atoi(f.c_str() + p.size());
+                if (k >= 0 && k < 12 && std::to_string(k) == f.substr(p.size()))
+                    slot = p == "dc_" ? &ORDER_W.dc[k] : &ORDER_W.power[k];
+            }
+        }
         if (!slot) return false;
         *slot = value;
     }

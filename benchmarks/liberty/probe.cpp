@@ -117,6 +117,29 @@ int main(int argc, char** argv) {
             return 2;
         }
     }
+    if (mode == "scores") {
+        // per move: Fiesta score, then the fitted score (ORDER_W active, no killers)
+        std::string pos;
+        KillerMoves none;
+        while (std::cin >> pos) {
+            Board b(pos);
+            auto ms = b.generate_climber_moves();
+            auto qs = b.generate_quiet_moves();
+            ms.insert(ms.end(), qs.begin(), qs.end());
+            ORDER_W.active = false;
+            score_moves(ms, b, none, 0);
+            auto fitted = ms;
+            ORDER_W.active = true;
+            score_moves(fitted, b, none, 0);
+            for (size_t i = 0; i < ms.size(); ++i) {
+                const auto& m = ms[i];
+                std::cout << pos << ' ' << m.score << ' ' << int(m.from_sq) << ' ' << int(m.to_sq) << ' ' << int(m.build_sq) << ' '
+                          << (m.extra_build_sq ? int(*m.extra_build_sq) : -1) << ' ' << int(m.dome) << ' ' << int(m.from2) << ' '
+                          << int(m.to2) << ' ' << int(m.winning) << ' ' << fitted[i].score << std::endl;
+            }
+        }
+        return 0;
+    }
     if (mode != "search" && mode != "budget" && mode != "premise" && mode != "label" && mode != "nodes") return 1;
     if (mode == "nodes") {
         LIBERTY_NODE_HOOK = node_hook;
