@@ -99,6 +99,8 @@ if __name__ == "__main__":
         r = json.loads(line)
         h, own, opp, g, og = parse(r["pos"])
         ms = r["m"]
+        if not ms:
+            continue
         has_tt = ms[0][0] == 0
         tc = ms[0][10] if has_tt else -1
         for oi, m in enumerate(ms):

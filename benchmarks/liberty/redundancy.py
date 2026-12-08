@@ -2,7 +2,8 @@
 Within-node statistics (ordering only compares moves of one node). Fits: merged list, killers on top,
 held-out roots; reports held-out listwise loss (lower = better) and first-cutter metrics."""
 import sys, numpy as np
-sys.argv = [sys.argv[0], "results/nodes_d8_feats2.npz"]
+import os
+sys.argv = [sys.argv[0], os.environ.get("LIBERTY_NPZ", "results/nodes_d8_feats2.npz")]
 exec(open("fit_order.py").read().split('base = -order.astype(float)')[0])
 from scipy.optimize import minimize
 col = {n: i for i, n in enumerate(names)}

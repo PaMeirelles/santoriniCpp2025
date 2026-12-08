@@ -1,7 +1,7 @@
 """Engine setoption parameters for the slim fits (results/slim_weights.json)."""
 import json, os
 HERE = os.path.dirname(os.path.abspath(__file__))
-W = json.load(open(os.path.join(HERE, "results", "slim_weights.json")))
+W = json.load(open(os.path.join(HERE, "results", os.environ.get("LIBERTY_W", "slim_weights.json"))))
 
 def params(tag):
     w = W[tag]
@@ -12,8 +12,9 @@ def params(tag):
         else:
             p[f"liberty_w_{k}"] = v
     # gods missing from the label data: new Apollo takes old Apollo's terms, new Hermes the shared distance
-    for pre in ("dc_", "power_"):
-        if f"liberty_w_{pre}0" in p: p[f"liberty_w_{pre}10"] = p[f"liberty_w_{pre}0"]
-    if tag == "per_god":
-        p["liberty_w_dc_11"] = W["shared"]["dc_all"]
+    if "dc_10" not in w and "dc_all" not in w:   # old label set (no new Apollo / Hermes): borrow
+        for pre in ("dc_", "power_"):
+            if f"liberty_w_{pre}0" in p: p[f"liberty_w_{pre}10"] = p[f"liberty_w_{pre}0"]
+        if tag == "per_god":
+            p["liberty_w_dc_11"] = W["shared"]["dc_all"]
     return p

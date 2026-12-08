@@ -7,13 +7,14 @@ D = F("enemy_dist") - F("enemy_dist_before")
 fh, th = F("fh").astype(int), F("th").astype(int)
 # power used, per mover god: extra build (Demeter 4, Hephaestus 5, Prometheus 9), Atlas dome (3),
 # swap/push (old Apollo 0, Minotaur 7), double move (Artemis 1, old Hermes 6)
-power = np.where(np.isin(g, [4, 5, 9]), F("extra"), 0) + np.where(g == 3, F("dome"), 0) \
-      + np.where(np.isin(g, [0, 7]), F("swap_push"), 0) + np.where(np.isin(g, [1, 6]), F("jump"), 0)
+# + new Apollo swap (10), Hermes second walk (11)
+power = np.where(np.isin(g, [4, 5, 9]), F("extra"), 0) + np.where(g == 3, F("dome"), 0)       + np.where(np.isin(g, [0, 7, 10]), F("swap_push"), 0) + np.where(np.isin(g, [1, 6]), F("jump"), 0)       + np.where(g == 11, F("hermes2"), 0)
+present = sorted(set(g.tolist()))
 COMMON = ["block", "dn", "nb_h", "give_climb", "give_win", "dome_block", "b_near_ally", "up_steps",
           "wall_climb_h0", "wall_climb_h1"]
 cells = {f"ht_{a}{b}": ((fh == a) & (th == b)).astype(float) for a in range(4) for b in range(4) if (a, b) != (0, 0)}
-pw = {f"power_{k}": power * (g == k) for k in (0, 1, 3, 4, 5, 6, 7, 9)}
-dist = {"none": {}, "shared": {"dc_all": D}, "per_god": {f"dc_{k}": D * (g == k) for k in range(10)}}
+pw = {f"power_{k}": power * (g == k) for k in present if (power * (g == k)).any()}
+dist = {"none": {}, "shared": {"dc_all": D}, "per_god": {f"dc_{k}": D * (g == k) for k in present}}
 out = {}
 for tag, dc in dist.items():
     cs = {**cols(COMMON), **cells, **pw, **dc}
@@ -30,4 +31,5 @@ for tag, dc in dist.items():
     print(f"slim/{tag:8s} held-out loss {held:.4f}  first-move {100*np.mean(fi==1):4.1f}%  mean first {fi.mean():5.2f}  beyond2 {100*np.mean(fi>2):4.1f}%")
     print("   ", ints)
     out[tag] = ints
-json.dump(out, open("results/slim_weights.json", "w"), indent=1)
+json.dump(out, open(os.environ.get("LIBERTY_WOUT", "results/slim_weights.json"), "w"), indent=1)
+print("gods present:", present)

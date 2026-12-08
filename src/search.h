@@ -323,7 +323,8 @@ inline int liberty_order_score(const Moves::Move& mv, const Board& board, int al
         const int fx = std::abs(e % 5 - mv.from_sq % 5), fy = std::abs(e / 5 - mv.from_sq / 5);
         enemy_dist_before = std::min(enemy_dist_before, std::max(fx, fy));
     }
-    const int ally_sq = w[ally];
+    // Hermes: the ally may walk too (from2 -> to2); use where it ends up
+    const int ally_sq = (mv.from2 >= 0 && mv.from2 == w[ally]) ? int(mv.to2) : int(w[ally]);
     int up_steps = 0;
     const auto& nb = Constants::NEIGHBOURS[mv.to_sq];
     for (size_t k = 0; k < nb.count; ++k) {
