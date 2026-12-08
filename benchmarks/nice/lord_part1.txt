@@ -1,0 +1,9 @@
+Lord as a predictor of game results (fresh set): all 0.43795, Athena 0.43442
+
+Part 1: Python feature fits (Fiesta points; stm / waiting), target game result vs Lord
+model                                    fit on results                fit on Lord   Lord KL change on Athena x1e-3
+per square                                      +25 +55                    +14 +53   -2.33 +- 0.27
+can climb (flag)                                 -3 +84                    -22 +86   -1.72 +- 0.14
+first + more                            -41 +40 +56 +53            -56 +46 +49 +47   -2.62 +- 0.28
+ban (side to move)                                  -17                        +18   -0.06 +- 0.02
+per square + ban                            +24 +55 -15                +15 +53 +16   -2.41 +- 0.27
