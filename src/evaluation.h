@@ -78,6 +78,13 @@ inline double SEMI_TRAP_FACTOR_LEVEL = 1.0;
 inline double SEMI_TRAP_FACTOR_UP = 0.5;
 inline double SEMI_TRAP_FACTOR_LEVEL = 0.5;
 #endif
+// Nice: Athena's climbs. Each empty, non-dome neighbour exactly one level above an Athena worker
+// (a step to h1 or h2; a step to h3 is a win and already in nh2) is a move that turns her power on.
+// Her side gets athena_climb_stm points per such square when Athena is to move, athena_climb_wait
+// when she is waiting. 0 / 0 = Fiesta 19.0.0. "athena_climb" sets both.
+inline double ATHENA_CLIMB_STM = 0.0;
+inline double ATHENA_CLIMB_WAIT = 0.0;
+
 #ifdef CRIMSON_COUNT
 struct SemiTrapCounter {
     long long workers = 0, trapped = 0, semi = 0;
@@ -226,6 +233,11 @@ inline bool set_eval_param(const std::string& name, double value) {
     }
     if (name == "semi_trap_factor" || name == "semi_trap_factor_up") SEMI_TRAP_FACTOR_UP = value;
     if (name == "semi_trap_factor" || name == "semi_trap_factor_level") SEMI_TRAP_FACTOR_LEVEL = value;
+    if (name == "athena_climb" || name == "athena_climb_stm") ATHENA_CLIMB_STM = value;
+    if (name == "athena_climb" || name == "athena_climb_wait") ATHENA_CLIMB_WAIT = value;
+    if (name.rfind("athena_climb", 0) == 0) {
+        return name == "athena_climb" || name == "athena_climb_stm" || name == "athena_climb_wait";
+    }
     if (name.rfind("semi_trap_factor", 0) == 0) {
         return name == "semi_trap_factor" || name == "semi_trap_factor_up" || name == "semi_trap_factor_level";
     }
@@ -261,6 +273,8 @@ inline std::string describe_eval_params() {
     out += "pan_drop_power " + std::to_string(PAN_DROP_POWER) + newline;
     out += "semi_trap_factor_up " + std::to_string(SEMI_TRAP_FACTOR_UP) + newline;
     out += "semi_trap_factor_level " + std::to_string(SEMI_TRAP_FACTOR_LEVEL) + newline;
+    out += "athena_climb_stm " + std::to_string(ATHENA_CLIMB_STM) + newline;
+    out += "athena_climb_wait " + std::to_string(ATHENA_CLIMB_WAIT) + newline;
     out += "centrality_gap " + std::to_string(PARAMS.centrality_gap) + newline;
     out += "h2_gap " + std::to_string(PARAMS.h2_gap) + newline;
     for (const auto& [param_name, member] : EVAL_DOUBLE_PARAMS) {
@@ -324,6 +338,7 @@ inline int score_position_impl(const Board& b, const Parameters& params) {
         }
     };
     std::array<int, 4> pan_bonus{};
+    std::array<int, 4> athena_climbs{};   // Nice: climb squares (to h1/h2) per Athena worker
     auto score_worker = [&](const int worker_idx) -> int {
         const sq_i square = b.get_workers()[worker_idx];
         const int height = b.get_blocks()[square];
@@ -381,6 +396,7 @@ inline int score_position_impl(const Board& b, const Parameters& params) {
         if (!has_reachable_neighbor) SEMI_TRAP_COUNT.trapped++;
 #endif
         if (!has_reachable_neighbor) return 0;
+        if (height <= 1 && own_god == Constants::God::ATHENA) athena_climbs[worker_idx] = next_h;
         const bool semi_trapped = open_reach == 0 && enemy_reach > 0;
 #ifdef CRIMSON_COUNT
         if (semi_trapped) SEMI_TRAP_COUNT.semi++;
@@ -434,13 +450,21 @@ inline int score_position_impl(const Board& b, const Parameters& params) {
         credit_apollo_swap(b, 1 - moving, pan_bonus, scores);
     }
     const int p1_score = combine(scores[0], scores[1], gray_to_move ? WC_LAMBDA_STM : WC_LAMBDA_OPP);
-    const int p2_score = combine(scores[2], scores[3], gray_to_move ? WC_LAMBDA_OPP : WC_LAMBDA_STM);
+    int p2_score = combine(scores[2], scores[3], gray_to_move ? WC_LAMBDA_OPP : WC_LAMBDA_STM);
+    int p1_bonus = 0;
+    for (int side = 0; side < 2; ++side) {
+        const int climbs = athena_climbs[2 * side] + athena_climbs[2 * side + 1];
+        if (climbs == 0) continue;
+        const bool to_move = gray_to_move == (side == 0);
+        const int bonus = static_cast<int>(std::lround(climbs * (to_move ? ATHENA_CLIMB_STM : ATHENA_CLIMB_WAIT)));
+        if (side == 0) p1_bonus += bonus; else p2_score += bonus;
+    }
 
     // The side to move gets the tempo bonus (score is from Gray's view). Blitz 11.0.2 gave
     // +50 to Gray only; a symmetric 25 keeps the same average bonus without the parity flip.
     const int tempo_score = (b.get_turn() == 1) ? TEMPO : -TEMPO;
 
-    return p1_score - p2_score + tempo_score;
+    return p1_score + p1_bonus - p2_score + tempo_score;
 }
 
 inline int score_position(const Board& b, const Parameters& params = PARAMS) {
