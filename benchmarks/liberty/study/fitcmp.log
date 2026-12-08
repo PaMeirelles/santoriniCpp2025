@@ -1,0 +1,53 @@
+C:\Users\rafae\AppData\Local\Temp\claude\s\272711933266\scratchpad\fitcmp.py:36: RuntimeWarning: invalid value encountered in divide
+  return e / np.add.reduceat(e, starts)[nid]
+beta: Lord 8.5, Knight 9.5 (score = beta x value)
+fold done 13s
+fold done 21s
+fold done 27s
+fold done 34s
+fold done 42s
+
+held-out on deep cut-relevant nodes (wins removed): cut log loss | first move cuts | mean first cutter | same with killers on top
+  cut          2.2155 | 35.4% |  9.71 | 40.2%  8.40
+  lord         2.4718 | 34.5% |  9.95 | 40.6%  8.31
+  knight       2.4358 | 34.8% | 10.13 | 40.6%  8.51
+  lord_value   1.9612 | 51.0% |  6.91 | 45.4%  6.65
+  lord_policy  1.3026 | 58.5% |  3.55 | 48.9%  3.74
+
+weights, nats per unit (fold spread in brackets); 'per sd' = weight x feature sd, the size of a typical effect
+term                      cut           Lord   Knight |  cut/sd Lord/sd | note
+block            -0.11 (0.02)   +0.04 (0.01)    +0.04 |  -0.143  +0.048 | SIGN DIFFERS
+dn               +0.64 (0.07)   +0.17 (0.01)    +0.22 |  +0.346  +0.091 | size differs >2.5x
+nb_h             +0.05 (0.02)   +0.02 (0.01)    +0.01 |  +0.047  +0.018 | 
+give_climb       -1.51 (0.08)   -0.36 (0.01)    -0.42 |  -0.667  -0.158 | size differs >2.5x
+give_win         -3.66 (0.45)   -1.15 (0.08)    -1.31 |  -0.719  -0.226 | size differs >2.5x
+dome_block       +5.16 (0.42)   +1.76 (0.11)    +1.90 |  +0.409  +0.140 | size differs >2.5x
+b_near_ally      +0.62 (0.06)   +0.16 (0.02)    +0.20 |  +0.288  +0.076 | size differs >2.5x
+up_steps         +0.61 (0.05)   +0.16 (0.00)    +0.19 |  +0.648  +0.173 | size differs >2.5x
+wall_climb_h0    +0.80 (0.09)   +0.19 (0.01)    +0.27 |  +0.186  +0.044 | size differs >2.5x
+wall_climb_h1    +1.25 (0.16)   +0.44 (0.02)    +0.44 |  +0.263  +0.093 | size differs >2.5x
+ht_01            +2.96 (0.11)   +1.04 (0.02)    +1.24 |  +0.596  +0.210 | size differs >2.5x
+ht_02            +5.88 (0.29)   +2.25 (0.04)    +2.80 |  +0.188  +0.072 | size differs >2.5x
+ht_03            +0.00 (0.00)   +0.00 (0.00)    +0.00 |  +0.000  +0.000 | 
+ht_10            -1.66 (0.10)   -0.68 (0.04)    -0.73 |  -0.682  -0.279 | 
+ht_11            +1.41 (0.13)   +0.32 (0.05)    +0.33 |  +0.471  +0.105 | size differs >2.5x
+ht_12            +3.40 (0.15)   +1.76 (0.04)    +2.04 |  +0.521  +0.270 | 
+ht_13            +0.00 (0.00)   +0.00 (0.00)    +0.00 |  +0.000  +0.000 | 
+ht_20            -2.28 (0.14)   -1.35 (0.06)    -1.55 |  -0.587  -0.349 | 
+ht_21            -0.33 (0.06)   -0.44 (0.02)    -0.52 |  -0.072  -0.094 | 
+ht_22            +1.55 (0.21)   +0.56 (0.04)    +0.67 |  +0.292  +0.105 | size differs >2.5x
+ht_23            +0.00 (0.00)   +0.00 (0.00)    +0.00 |  +0.000  +0.000 | 
+ht_30            +7.32 (3.66)   -0.69 (0.10)    -2.28 |  +0.080  -0.007 | SIGN DIFFERS
+ht_31            -4.73 (0.87)   -0.62 (0.59)    -2.03 |  -0.046  -0.006 | 
+ht_32            -2.31 (1.16)   +1.27 (0.23)    +0.42 |  -0.018  +0.010 | 
+ht_33            +0.63 (0.33)   +0.51 (0.20)    -0.28 |  +0.005  +0.004 | 
+power_3          -1.22 (0.17)   -0.19 (0.03)    -0.18 |  -0.167  -0.026 | size differs >2.5x
+power_5          +1.01 (0.23)   -0.03 (0.02)    -0.05 |  +0.136  -0.005 | SIGN DIFFERS
+power_7          +1.03 (0.11)   +0.48 (0.05)    +0.57 |  +0.070  +0.032 | 
+power_11         -0.63 (0.16)   -0.16 (0.02)    -0.10 |  -0.254  -0.066 | size differs >2.5x
+dc               -0.38 (0.11)   -0.15 (0.01)    -0.11 |  -0.288  -0.113 | size differs >2.5x
+give_level       -1.15 (0.10)   -0.31 (0.01)    -0.30 |  -0.499  -0.137 | size differs >2.5x
+give_down        -1.15 (0.17)   -0.20 (0.02)    -0.24 |  -0.230  -0.040 | size differs >2.5x
+op_mob_d         -0.51 (0.04)   -0.24 (0.01)    -0.25 |  -0.519  -0.244 | 
+own_t_d          +1.29 (0.15)   +0.32 (0.04)    +0.38 |  +0.341  +0.085 | size differs >2.5x
+done 42s

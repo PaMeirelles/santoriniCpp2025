@@ -257,6 +257,15 @@ struct OrderWeights {
     // enemy could step up to; 12 = enemy on h1 / square h2, 01 = enemy on h0 / square h1. Swap/push moves and
     // a worker that stays put (Hermes): none.
     double occ12 = 0, vac12 = 0, occ01 = 0, vac01 = 0;
+    // fix_swap: after a swap (Apollo) or push (Minotaur) the enemy-relative terms use the enemy's new square
+    // (off = the old square, as in the slim/body builds).
+    bool fix_swap = false;
+    // builds next to an enemy that end at the enemy's own height (level) or below it (down), climbs being give_climb;
+    // change over the whole move of own / enemy step count (mobility) and of own immediate climbing threats
+    // (worker on h2 next to a free h3). Before-move counts come once per node (LibertyCtx), no move is played.
+    double give_level = 0, give_down = 0, my_mob = 0, op_mob = 0, own_t = 0;
+    // builds next to the ally (where it stands after the move) ending one above it (climb) or at its height (level)
+    double ally_climb = 0, ally_level = 0;
     double ht[4][4] = {};      // height table: from height x to height (replaces hs/fh/th when those are 0)
     double dc[12] = {};        // per mover god: change in distance to the nearest enemy (to minus from)
     double power[12] = {};     // per mover god: the move uses the god's power (extra build, Atlas dome,
@@ -272,8 +281,11 @@ struct OrderWeights {
 };
 inline OrderWeights ORDER_W;
 
+// per-node counts before the move, for the mobility and threat deltas
+struct LibertyCtx { int my_mob0 = 0, op_mob0 = 0, own_t0 = 0; };
+
 inline int liberty_order_score(const Moves::Move& mv, const Board& board, int ally, int enemy_1, int enemy_2,
-                               int hs, int block_score) {
+                               int hs, int block_score, const LibertyCtx* ctx = nullptr) {
     const auto& h = board.get_blocks();
     const auto& w = board.get_workers();
     const int fh = h[mv.from_sq], th = h[mv.to_sq], bh = h[mv.build_sq];
@@ -282,6 +294,14 @@ inline int liberty_order_score(const Moves::Move& mv, const Board& board, int al
     const int nb_h = std::min(4, mv.dome ? 4 : bh + (double_build ? 2 : 1));
     const int extra_sq = has_extra && !double_build ? *mv.extra_build_sq : -1;
     const int enemies[2] = {w[enemy_1], w[enemy_2]};
+    int ea[2] = {enemies[0], enemies[1]};   // enemy squares after the move
+    if (ORDER_W.fix_swap) {
+        for (int k = 0; k < 2; ++k) {
+            if (mv.to_sq != enemies[k]) continue;
+            if (mv.god == Constants::God::APOLLO || mv.god == Constants::God::OLD_APOLLO) ea[k] = mv.from_sq;
+            else if (mv.god == Constants::God::MINOTAUR) ea[k] = 2 * mv.to_sq - mv.from_sq;
+        }
+    }
     auto after = [&](int s) {   // height of s after the move's builds
         if (s == mv.build_sq) return nb_h;
         if (s == extra_sq) return std::min(4, h[s] + 1);
@@ -299,12 +319,13 @@ inline int liberty_order_score(const Moves::Move& mv, const Board& board, int al
             for (size_t k = 0; k < nbs.count && !hit; ++k) {
                 const int t = nbs.neighbours[k];
                 if (h[t] != 2 || t == w[0] || t == w[1] || t == w[2] || t == w[3]) continue;
-                for (int e : enemies) if (adj_ok(e, t) && h[e] >= 1) { hit = true; break; }
+                for (int e : ea) if (adj_ok(e, t) && h[e] >= 1) { hit = true; break; }
             }
             wall_t2 += hit;
         }
     }
-    for (int e : enemies) {
+    for (int k = 0; k < 2; ++k) {
+        const int e = ea[k];
         if (adj_ok(e, mv.build_sq)) {
             ++near_enemy;
             if (nb_h < 4 && nb_h - h[e] == 1) ++give_climb;
@@ -324,7 +345,7 @@ inline int liberty_order_score(const Moves::Move& mv, const Board& board, int al
         }
         const int dx = std::abs(e % 5 - mv.to_sq % 5), dy = std::abs(e / 5 - mv.to_sq / 5);
         enemy_dist = std::min(enemy_dist, std::max(dx, dy));
-        const int fx = std::abs(e % 5 - mv.from_sq % 5), fy = std::abs(e / 5 - mv.from_sq / 5);
+        const int fx = std::abs(enemies[k] % 5 - mv.from_sq % 5), fy = std::abs(enemies[k] / 5 - mv.from_sq / 5);
         enemy_dist_before = std::min(enemy_dist_before, std::max(fx, fy));
     }
     int occ12 = 0, vac12 = 0, occ01 = 0, vac01 = 0;
@@ -344,9 +365,62 @@ inline int liberty_order_score(const Moves::Move& mv, const Board& board, int al
     const auto& nb = Constants::NEIGHBOURS[mv.to_sq];
     for (size_t k = 0; k < nb.count; ++k) {
         const int s = nb.neighbours[k];
-        if (s == ally_sq || s == enemies[0] || s == enemies[1]) continue;
+        if (s == ally_sq || s == ea[0] || s == ea[1]) continue;
         const int hs2 = after(s);
         if (hs2 < 4 && hs2 - th == 1) ++up_steps;
+    }
+    int give_level = 0, give_down = 0;
+    if (ORDER_W.give_level != 0 || ORDER_W.give_down != 0) {
+        for (int s : {int(mv.build_sq), extra_sq}) {
+            if (s < 0) continue;
+            const int a = after(s);
+            if (a >= 4) continue;
+            for (int e : ea) {
+                if (!adj_ok(e, s)) continue;
+                if (a == h[e]) ++give_level;
+                else if (a < h[e]) ++give_down;
+            }
+        }
+    }
+    int ally_climb = 0, ally_level = 0;
+    if (ORDER_W.ally_climb != 0 || ORDER_W.ally_level != 0) {
+        const int ha = h[ally_sq];
+        for (int s : {int(mv.build_sq), extra_sq}) {
+            if (s < 0 || !adj_ok(ally_sq, s)) continue;
+            const int a = after(s);
+            if (a >= 4) continue;
+            if (a == ha + 1) ++ally_climb;
+            else if (a == ha) ++ally_level;
+        }
+    }
+    int my_mob_d = 0, op_mob_d = 0, own_t_d = 0;
+    if (ctx && (ORDER_W.my_mob != 0 || ORDER_W.op_mob != 0 || ORDER_W.own_t != 0)) {
+        const int to = mv.to_sq;
+        auto free_after = [&](int s) { return s != to && s != ally_sq && s != ea[0] && s != ea[1]; };
+        auto mob = [&](int ws) {
+            int n = 0;
+            const auto& nbs = Constants::NEIGHBOURS[ws];
+            for (size_t k = 0; k < nbs.count; ++k) {
+                const int s = nbs.neighbours[k];
+                const int a = after(s);
+                if (a < 4 && a - after(ws) <= 1 && free_after(s)) ++n;   // after(): Prometheus may stand on its pre-build
+            }
+            return n;
+        };
+        if (ORDER_W.my_mob != 0) my_mob_d = mob(to) + mob(ally_sq) - ctx->my_mob0;
+        if (ORDER_W.op_mob != 0) op_mob_d = mob(ea[0]) + mob(ea[1]) - ctx->op_mob0;
+        if (ORDER_W.own_t != 0) {
+            int t = 0;
+            for (int ws : {to, ally_sq}) {
+                if (after(ws) != 2) continue;
+                const auto& nbs = Constants::NEIGHBOURS[ws];
+                for (size_t k = 0; k < nbs.count; ++k) {
+                    const int s = nbs.neighbours[k];
+                    if (after(s) == 3 && free_after(s)) ++t;
+                }
+            }
+            own_t_d = t - ctx->own_t0;
+        }
     }
     const double dn = Constants::DOUBLE_NEIGHBORS[mv.to_sq] - Constants::DOUBLE_NEIGHBORS[mv.from_sq];
     const int gi = static_cast<int>(mv.god);
@@ -369,7 +443,10 @@ inline int liberty_order_score(const Moves::Move& mv, const Board& board, int al
                      W.up_steps * up_steps + W.enemy_dist * enemy_dist +
                      W.wall_climb_h0 * wall_h0 + W.wall_climb_h1 * wall_h1 + W.wall_threat2 * wall_t2 +
                      W.ht[fh][th] + W.dc[gi] * (enemy_dist - enemy_dist_before) + W.power[gi] * power_used +
-                     W.occ12 * occ12 + W.vac12 * vac12 + W.occ01 * occ01 + W.vac01 * vac01;
+                     W.occ12 * occ12 + W.vac12 * vac12 + W.occ01 * occ01 + W.vac01 * vac01 +
+                     W.give_level * give_level + W.give_down * give_down + W.my_mob * my_mob_d +
+                     W.op_mob * op_mob_d + W.own_t * own_t_d +
+                     W.ally_climb * ally_climb + W.ally_level * ally_level;
     return static_cast<int>(std::lround(std::clamp(s, -600000.0, 600000.0)));
 }
 
@@ -378,6 +455,34 @@ inline void score_moves(std::vector<Moves::Move> &moves, const Board& board, con
     auto k2 = ply >= 0 && ply < MAX_PLY ? k_moves.killers[ply][1] : std::nullopt;
     auto k3 = ply >= 0 && ply < MAX_PLY ? k_moves.killers[ply][2] : std::nullopt;
     auto current_god = board.get_current_god();
+    LibertyCtx ctx;
+    const LibertyCtx* ctxp = nullptr;
+    if (ORDER_W.active && !moves.empty() && (ORDER_W.my_mob != 0 || ORDER_W.op_mob != 0 || ORDER_W.own_t != 0)) {
+        const auto& h = board.get_blocks();
+        const auto& w = board.get_workers();
+        const int side = board.get_workers_map()[moves[0].from_sq] < 2 ? 0 : 2;
+        auto free0 = [&](int s) { return s != w[0] && s != w[1] && s != w[2] && s != w[3]; };
+        auto mob0 = [&](int ws) {
+            int n = 0;
+            const auto& nbs = Constants::NEIGHBOURS[ws];
+            for (size_t k = 0; k < nbs.count; ++k) {
+                const int s = nbs.neighbours[k];
+                if (h[s] < 4 && h[s] - h[ws] <= 1 && free0(s)) ++n;
+            }
+            return n;
+        };
+        ctx.my_mob0 = mob0(w[side]) + mob0(w[side + 1]);
+        ctx.op_mob0 = mob0(w[2 - side]) + mob0(w[3 - side]);
+        for (int ws : {int(w[side]), int(w[side + 1])}) {
+            if (h[ws] != 2) continue;
+            const auto& nbs = Constants::NEIGHBOURS[ws];
+            for (size_t k = 0; k < nbs.count; ++k) {
+                const int s = nbs.neighbours[k];
+                if (h[s] == 3 && free0(s)) ++ctx.own_t0;
+            }
+        }
+        ctxp = &ctx;
+    }
     for (auto& mv : moves) {
         // Pan's winning move should be scored highly, then we continue to the next move.
         if (current_god == Constants::God::PAN && board.get_blocks()[mv.from_sq] >= 2 && board.get_blocks()[mv.to_sq] == 0) {
@@ -453,7 +558,7 @@ inline void score_moves(std::vector<Moves::Move> &moves, const Board& board, con
         const sq_i to_h = board.get_blocks()[mv.to_sq];
         if (ORDER_W.active) {
             mv.score = mv.winning ? 650000
-                : liberty_order_score(mv, board, ally, enemy_1, enemy_2, HEIGHT_SCORING[from_h][to_h], current_block_score)
+                : liberty_order_score(mv, board, ally, enemy_1, enemy_2, HEIGHT_SCORING[from_h][to_h], current_block_score, ctxp)
                   + (fitted_killer && is_killer ? static_cast<int>(ORDER_W.killer) : 0);
             continue;
         }
@@ -499,6 +604,7 @@ inline bool set_search_param(const std::string& name, double value) {
     else if (name == "liberty_merge") ORDER_W.merge = v != 0;
     else if (name == "liberty_order_depth") ORDER_W.min_depth = v;
     else if (name == "liberty_w_killer") ORDER_W.killer = value;
+    else if (name == "liberty_fix_swap") ORDER_W.fix_swap = v != 0;
     else if (name.rfind("liberty_w_", 0) == 0) {
         const std::string f = name.substr(10);
         double* slot = f == "hs" ? &ORDER_W.hs : f == "block" ? &ORDER_W.block : f == "dn" ? &ORDER_W.dn
@@ -512,7 +618,10 @@ inline bool set_search_param(const std::string& name, double value) {
             : f == "wall_climb_h1" ? &ORDER_W.wall_climb_h1
             : f == "wall_threat2" ? &ORDER_W.wall_threat2
             : f == "occ12" ? &ORDER_W.occ12 : f == "vac12" ? &ORDER_W.vac12
-            : f == "occ01" ? &ORDER_W.occ01 : f == "vac01" ? &ORDER_W.vac01 : nullptr;
+            : f == "occ01" ? &ORDER_W.occ01 : f == "vac01" ? &ORDER_W.vac01
+            : f == "give_level" ? &ORDER_W.give_level : f == "give_down" ? &ORDER_W.give_down
+            : f == "ally_climb" ? &ORDER_W.ally_climb : f == "ally_level" ? &ORDER_W.ally_level
+            : f == "my_mob" ? &ORDER_W.my_mob : f == "op_mob" ? &ORDER_W.op_mob : f == "own_t" ? &ORDER_W.own_t : nullptr;
         if (!slot && f.size() == 5 && f.rfind("ht_", 0) == 0 && f[3] >= '0' && f[3] <= '3' && f[4] >= '0' && f[4] <= '3')
             slot = &ORDER_W.ht[f[3] - '0'][f[4] - '0'];
         for (const char* pre : {"dc_", "power_"}) {

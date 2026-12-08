@@ -1,0 +1,7 @@
+gate 4 depth 7: slim2_shared       nodes  11,060,450 (same tree)  time    4.33s   +0.0%
+gate 4 depth 7: +fix_swap          nodes  11,164,336 (TREE DIFFERS)  time    4.31s   -0.3%
+gate 4 depth 7: +give_level/down   nodes  11,060,450 (same tree)  time    4.28s   -1.2%
+gate 4 depth 7: +enemy mobility    nodes  11,060,450 (same tree)  time    4.33s   +0.2%
+gate 4 depth 7: +own mobility      nodes  11,060,450 (same tree)  time    4.29s   -0.9%
+gate 4 depth 7: +own threats       nodes  11,060,450 (same tree)  time    4.28s   -1.2%
+gate 4 depth 7: +all               nodes  11,164,336 (TREE DIFFERS)  time    4.38s   +1.3%
