@@ -78,19 +78,39 @@ def feats(h, own, opp, m):
     # two-step threat walled: an h3 next to a free h2 that an enemy on h1+ can step onto gets domed
     wall_threat2 = sum(1 for s in builds if h[s] == 3 and h2[s] == 4 and any(
         h[t] == 2 and t not in occ_before and any(ADJ[e][t] and h[e] >= 1 for e in opp) for t in NB[s]))
+    # body blocking (user 2026-12-08): own worker stands on / leaves the square an enemy could step up to.
+    # Primary walk only; swap/push moves and a worker that stays put get none. Vacated square counts only if it stays free at the same height.
+    if to in opp or to == fr:
+        occ12 = vac12 = occ01 = vac01 = 0
+    else:
+        fr_free = fr not in new_own
+        occ12 = sum(1 for e in opp if ADJ[e][to] and h[e] == 1 and h[to] == 2)
+        vac12 = sum(1 for e in opp if fr_free and ADJ[e][fr] and h[e] == 1 and h2[fr] == 2)
+        occ01 = sum(1 for e in opp if ADJ[e][to] and h[e] == 0 and h[to] == 1)
+        vac01 = sum(1 for e in opp if fr_free and ADJ[e][fr] and h[e] == 0 and h2[fr] == 1)
+    # full-turn change of enemy up-steps / level steps (analysis only)
+    def rel(hh, occ):
+        up = lv = 0
+        for e in opp:
+            for s_ in NB[e]:
+                if s_ in occ or hh[s_] >= 4: continue
+                up += hh[s_] - hh[e] == 1; lv += hh[s_] == hh[e]
+        return up, lv
+    u0, l0 = rel(h, occ_before); u1, l1 = rel(h2, occ_after)
     f = [score / 800.0 if not killer else 0.0, float(killer), float(kind == 1), hs, block / 10.0, dn / 10.0,
          fh, th, th - fh, bh, nb_h, float(dome), float(ex >= 0),
          gives_enemy_climb, gives_enemy_win, dome_enemy_win,
          own_t_after - own_t_before, own_t_after, opp_t_after - opp_t_before, opp_t_after, float(opp_t_before > 0),
          my_mob - my_mob0, op_mob - op_mob0, op_mob, build_near_enemy, build_near_ally, enemy_dist,
          up_steps_after, float(fr2 >= 0), wall_climb_h0, wall_climb_h1, wall_threat2,
-         enemy_dist_before, jump, swap_push]
+         enemy_dist_before, jump, swap_push, occ12, vac12, occ01, vac01, u1 - u0, l1 - l0]
     return f
 
 NAMES = ["base", "killer", "climber", "hs", "block", "dn", "fh", "th", "dh", "bh", "nb_h", "dome", "extra",
          "give_climb", "give_win", "dome_block", "own_t_d", "own_t", "opp_t_d", "opp_t", "opp_threat_before",
          "my_mob_d", "op_mob_d", "op_mob", "b_near_enemy", "b_near_ally", "enemy_dist", "up_steps", "hermes2",
-         "wall_climb_h0", "wall_climb_h1", "wall_threat2", "enemy_dist_before", "jump", "swap_push"]
+         "wall_climb_h0", "wall_climb_h1", "wall_threat2", "enemy_dist_before", "jump", "swap_push",
+         "occ12", "vac12", "occ01", "vac01", "op_up_d2", "op_lvl_d2"]
 
 if __name__ == "__main__":
     src, out = sys.argv[1], sys.argv[2]

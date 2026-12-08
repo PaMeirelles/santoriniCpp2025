@@ -7,7 +7,9 @@ def params(tag):
     w = W[tag]
     p = {"liberty_order": 1, "liberty_merge": 1, "liberty_order_depth": 4, "liberty_w_hs": 0}
     for k, v in w.items():
-        if k == "dc_all":
+        if k == "body12":                      # net body block of an h1 -> h2 climb: occupy +w, vacate -w
+            p["liberty_w_occ12"] = v; p["liberty_w_vac12"] = -v
+        elif k == "dc_all":
             for g in range(12): p[f"liberty_w_dc_{g}"] = v
         else:
             p[f"liberty_w_{k}"] = v

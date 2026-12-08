@@ -253,6 +253,10 @@ struct OrderWeights {
     double give_climb = 0, give_win = 0, dome_block = 0, b_near_ally = 0, b_near_enemy = 0;
     double up_steps = 0, enemy_dist = 0;
     double wall_climb_h0 = 0, wall_climb_h1 = 0, wall_threat2 = 0;   // walling enemy climbs / two-step threats
+    // body blocking: the moving worker lands on (occ) or leaves free at the same height (vac) the square an
+    // enemy could step up to; 12 = enemy on h1 / square h2, 01 = enemy on h0 / square h1. Swap/push moves and
+    // a worker that stays put (Hermes): none.
+    double occ12 = 0, vac12 = 0, occ01 = 0, vac01 = 0;
     double ht[4][4] = {};      // height table: from height x to height (replaces hs/fh/th when those are 0)
     double dc[12] = {};        // per mover god: change in distance to the nearest enemy (to minus from)
     double power[12] = {};     // per mover god: the move uses the god's power (extra build, Atlas dome,
@@ -323,6 +327,17 @@ inline int liberty_order_score(const Moves::Move& mv, const Board& board, int al
         const int fx = std::abs(e % 5 - mv.from_sq % 5), fy = std::abs(e / 5 - mv.from_sq / 5);
         enemy_dist_before = std::min(enemy_dist_before, std::max(fx, fy));
     }
+    int occ12 = 0, vac12 = 0, occ01 = 0, vac01 = 0;
+    if ((ORDER_W.occ12 != 0 || ORDER_W.vac12 != 0 || ORDER_W.occ01 != 0 || ORDER_W.vac01 != 0) &&
+        mv.to_sq != enemies[0] && mv.to_sq != enemies[1] && mv.to_sq != mv.from_sq) {
+        const bool fr_free = !(mv.from2 >= 0 && mv.to2 == mv.from_sq);
+        const int fa = after(mv.from_sq);
+        for (int e : enemies) {
+            if (h[e] > 1) continue;
+            if (adj_ok(e, mv.to_sq) && th == h[e] + 1) (h[e] == 1 ? occ12 : occ01) += 1;
+            if (fr_free && adj_ok(e, mv.from_sq) && fa == h[e] + 1) (h[e] == 1 ? vac12 : vac01) += 1;
+        }
+    }
     // Hermes: the ally may walk too (from2 -> to2); use where it ends up
     const int ally_sq = (mv.from2 >= 0 && mv.from2 == w[ally]) ? int(mv.to2) : int(w[ally]);
     int up_steps = 0;
@@ -353,7 +368,8 @@ inline int liberty_order_score(const Moves::Move& mv, const Board& board, int al
                      W.b_near_ally * adj_ok(ally_sq, mv.build_sq) + W.b_near_enemy * near_enemy +
                      W.up_steps * up_steps + W.enemy_dist * enemy_dist +
                      W.wall_climb_h0 * wall_h0 + W.wall_climb_h1 * wall_h1 + W.wall_threat2 * wall_t2 +
-                     W.ht[fh][th] + W.dc[gi] * (enemy_dist - enemy_dist_before) + W.power[gi] * power_used;
+                     W.ht[fh][th] + W.dc[gi] * (enemy_dist - enemy_dist_before) + W.power[gi] * power_used +
+                     W.occ12 * occ12 + W.vac12 * vac12 + W.occ01 * occ01 + W.vac01 * vac01;
     return static_cast<int>(std::lround(std::clamp(s, -600000.0, 600000.0)));
 }
 
@@ -494,7 +510,9 @@ inline bool set_search_param(const std::string& name, double value) {
             : f == "enemy_dist" ? &ORDER_W.enemy_dist
             : f == "wall_climb_h0" ? &ORDER_W.wall_climb_h0
             : f == "wall_climb_h1" ? &ORDER_W.wall_climb_h1
-            : f == "wall_threat2" ? &ORDER_W.wall_threat2 : nullptr;
+            : f == "wall_threat2" ? &ORDER_W.wall_threat2
+            : f == "occ12" ? &ORDER_W.occ12 : f == "vac12" ? &ORDER_W.vac12
+            : f == "occ01" ? &ORDER_W.occ01 : f == "vac01" ? &ORDER_W.vac01 : nullptr;
         if (!slot && f.size() == 5 && f.rfind("ht_", 0) == 0 && f[3] >= '0' && f[3] <= '3' && f[4] >= '0' && f[4] <= '3')
             slot = &ORDER_W.ht[f[3] - '0'][f[4] - '0'];
         for (const char* pre : {"dc_", "power_"}) {
