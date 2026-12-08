@@ -126,7 +126,8 @@ public:
                 std::string word, name, value_text;
                 ss >> word >> name >> word >> value_text;
                 try {
-                    if (!set_eval_param(name, std::stod(value_text))) {
+                    const double value = std::stod(value_text);
+                    if (!set_search_param(name, value) && !set_eval_param(name, value)) {
                         std::cerr << "Unknown option: " << name << std::endl;
                     }
                 } catch (const std::exception&) {

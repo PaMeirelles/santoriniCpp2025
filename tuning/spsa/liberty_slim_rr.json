@@ -1,0 +1,26 @@
+{
+ "engine": "build/liberty3.exe",
+ "positions": "glub61-balanced24x100-2blocks-bis8Aquick-vanillaH",
+ "old_gods": "convert",
+ "node_budget": {
+  "table": "blitz11-60s.json",
+  "percentile": "p50",
+  "scale": 0.25,
+  "floor": 50000
+ },
+ "iterations": 0,
+ "alpha": 0.602,
+ "gamma": 0.101,
+ "A_ratio": 0.1,
+ "seed": 13,
+ "r_end": 0.01,
+ "report_every": 25,
+ "params": {
+  "liberty_order": {
+   "start": 0,
+   "c_end": 1,
+   "min": 0,
+   "max": 1
+  }
+ }
+}

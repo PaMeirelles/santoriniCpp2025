@@ -1,0 +1,10 @@
+s0_w0        log loss 0.5188, q/400 coefficient 1.340, q-nodes per call 3.00
+s25_w55      log loss 0.5181, q/400 coefficient 1.351, q-nodes per call 3.00
+s25_w25      log loss 0.5183, q/400 coefficient 1.349, q-nodes per call 3.00
+s50_w50      log loss 0.5179, q/400 coefficient 1.353, q-nodes per call 3.00
+s0_w50       log loss 0.5183, q/400 coefficient 1.348, q-nodes per call 3.01
+s50_w100     log loss 0.5182, q/400 coefficient 1.343, q-nodes per call 3.01
+s100_w100    log loss 0.5179, q/400 coefficient 1.345, q-nodes per call 3.00
+s100_w200    log loss 0.5204, q/400 coefficient 1.283, q-nodes per call 3.01
+s0_w100      log loss 0.5186, q/400 coefficient 1.337, q-nodes per call 3.01
+s-25_w50     log loss 0.5185, q/400 coefficient 1.345, q-nodes per call 3.01

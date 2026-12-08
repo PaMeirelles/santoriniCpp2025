@@ -64,6 +64,7 @@ namespace Moves {
       sq_i build_sq;
       bool dome = false;
       bool winning = false;
+      bool climber = false;   // Liberty merged ordering: generated as a climbing move
 
       // Some gods
       std::optional<sq_i> extra_build_sq;

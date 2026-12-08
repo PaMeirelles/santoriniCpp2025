@@ -26,6 +26,7 @@ endfunction()
 add_dusk_build(Paladini_18.0.0_Laber 15)
 add_dusk_build(Paladini_18.0.1_Laber 15)
 add_dusk_build(Paladini_19.0.0_Fiesta 15)
+add_dusk_build(Paladini_20.4.1_Wit 15)
 # Kimura: Solar without null-move pruning (search.h NULL_MODE 1). 15.0.1 adds the new Apollo
 # (no swapping up) and Hermes (both workers walk) next to Old Apollo and Old Hermes. NULL_MODE 2/3 and
 # NULL_R_BY_DEPTH are the 15.1.0-15.3.0 study builds, kept for reproduction.
@@ -37,6 +38,8 @@ target_compile_definitions(Paladini_18.0.0_Laber PRIVATE NULL_MODE=1 FURY_APOLLO
 target_compile_definitions(Paladini_18.0.1_Laber PRIVATE NULL_MODE=1 FURY_APOLLO_SWAP_PERCENT=75 SEMI_TRAP_DEFAULT_OFF=1)
 # Fiesta 19.0.0 (on Laber 18.0.1): a worker walled in partly by enemy workers keeps 50% of its score (source default).
 target_compile_definitions(Paladini_19.0.0_Fiesta PRIVATE NULL_MODE=1)
+# Wit 20.4.1 (on Fiesta 19.0.0): fitted move ordering at full-width nodes of depth 4+, one merged list (source default).
+target_compile_definitions(Paladini_20.4.1_Wit PRIVATE NULL_MODE=1)
 
 # ############################################################################
 # # TESTING
