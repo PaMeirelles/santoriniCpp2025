@@ -279,7 +279,22 @@ struct OrderWeights {
     int min_depth = 1;     // fitted score only at full-width nodes with depth >= min_depth
     bool active = false;   // set per node by search(); q-search and shallow nodes keep Fiesta's score
 };
-inline OrderWeights ORDER_W;
+// Paladini 20.4.1 Wit (release): the 20.4.0 fitted ordering ("Liberty v25", benchmarks/liberty/study/final25_opts.json)
+// is the default; liberty_order 0 gives Fiesta's ordering back.
+inline OrderWeights make_release_order_weights() {
+    OrderWeights w;
+    w.on = true; w.merge = true; w.min_depth = 4; w.fix_swap = true;
+    w.hs = 0; w.dn = 107; w.give_climb = -271; w.give_win = -669; w.dome_block = 1000; w.up_steps = 99;
+    w.wall_climb_h0 = 129; w.wall_climb_h1 = 259;
+    w.ht[0][1] = 571; w.ht[0][2] = 1166; w.ht[1][0] = -343; w.ht[1][1] = 222; w.ht[1][2] = 807;
+    w.ht[2][0] = -593; w.ht[2][1] = -148; w.ht[2][2] = 320;
+    w.power[3] = -133; w.power[7] = 237; w.power[11] = -108;
+    for (double& d : w.dc) d = -76;
+    w.give_level = -217; w.give_down = -178; w.op_mob = -119; w.own_t = 188;
+    w.ally_climb = 214; w.ally_level = 133;
+    return w;
+}
+inline OrderWeights ORDER_W = make_release_order_weights();
 
 // per-node counts before the move, for the mobility and threat deltas
 struct LibertyCtx { int my_mob0 = 0, op_mob0 = 0, own_t0 = 0; };
